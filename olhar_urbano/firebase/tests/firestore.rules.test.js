@@ -36,6 +36,7 @@ function occurrence(userId = 'citizen') {
     lng: -47.4017,
     bairro: 'Centro',
     status: 'registrada',
+    visivel: true,
     criadoEm: now,
     atualizadoEm: now,
   };
@@ -60,6 +61,47 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users/manager'), profile('manager'));
     await setDoc(doc(db, 'users/admin'), profile('admin'));
     await setDoc(doc(db, 'occurrences/occurrence-1'), occurrence());
+    await setDoc(doc(db, 'occurrences/occurrence-hidden'), {
+      ...occurrence(),
+      visivel: false,
+    });
+    await setDoc(doc(db, 'categories/infraestrutura'), {
+      nome: 'Infraestrutura',
+      icone: 'route',
+      cor: '#D9534F',
+      ativa: true,
+    });
+    await setDoc(doc(db, 'statuses/registrada'), {
+      nome: 'Registrada',
+      cor: '#D9534F',
+      ordem: 1,
+    });
+    await setDoc(doc(db, 'works/work-1'), {
+      titulo: 'Calçada em reforma',
+      descricao: 'Reforma da calçada central.',
+      lat: -22.5643,
+      lng: -47.4017,
+      status: 'em_andamento',
+      criadoPor: 'manager',
+      criadoEm: now,
+    });
+    await setDoc(doc(db, 'road_blocks/road-block-1'), {
+      titulo: 'Interdição parcial',
+      criadoPor: 'manager',
+      criadoEm: now,
+    });
+    await setDoc(doc(db, 'supports/occurrence-1_other'), {
+      occurrenceId: 'occurrence-1',
+      userId: 'other',
+      criadoEm: now,
+    });
+    await setDoc(doc(db, 'notifications/notification-1'), {
+      userId: 'citizen',
+      occurrenceId: 'occurrence-1',
+      mensagem: 'Sua ocorrência foi atualizada.',
+      lida: false,
+      criadoEm: now,
+    });
   });
 });
 
@@ -98,6 +140,33 @@ test('gestor atualiza status e administrador pode apagar ocorrência', async () 
   await assertSucceeds(deleteDoc(doc(adminDb, 'occurrences/occurrence-1')));
 });
 
+test('usuário cria e apaga apenas o próprio apoio', async () => {
+  const db = testEnv.authenticatedContext('citizen').firestore();
+  const support = doc(db, 'supports/occurrence-1_citizen');
+  const data = {
+    occurrenceId: 'occurrence-1',
+    userId: 'citizen',
+    criadoEm: now,
+  };
+
+  await assertSucceeds(setDoc(support, data));
+  await assertSucceeds(deleteDoc(support));
+  await assertFails(deleteDoc(doc(db, 'supports/occurrence-1_other')));
+});
+
+test('dados pessoais e notificações ficam restritos ao dono e à gestão', async () => {
+  const citizenDb = testEnv.authenticatedContext('citizen').firestore();
+  const managerDb = testEnv.authenticatedContext('manager').firestore();
+  const otherDb = testEnv.authenticatedContext('other').firestore();
+
+  await assertSucceeds(getDoc(doc(citizenDb, 'users/citizen')));
+  await assertSucceeds(getDoc(doc(managerDb, 'users/citizen')));
+  await assertFails(getDoc(doc(otherDb, 'users/citizen')));
+  await assertSucceeds(getDoc(doc(citizenDb, 'notifications/notification-1')));
+  await assertSucceeds(getDoc(doc(managerDb, 'notifications/notification-1')));
+  await assertFails(getDoc(doc(otherDb, 'notifications/notification-1')));
+});
+
 test('usuário não pode se autopromover, mas cria seu perfil citizen', async () => {
   const db = testEnv.authenticatedContext('new-citizen').firestore();
   await assertSucceeds(setDoc(doc(db, 'users/new-citizen'), profile('citizen')));
@@ -126,7 +195,29 @@ test('apenas gestor ou admin cria registros de auditoria', async () => {
   );
 });
 
-test('conteúdo exige autenticação conforme contrato documentado', async () => {
+test('visitante lê somente o conteúdo público', async () => {
   const db = testEnv.unauthenticatedContext().firestore();
-  await assertFails(getDoc(doc(db, 'occurrences/occurrence-1')));
+  await assertSucceeds(getDoc(doc(db, 'occurrences/occurrence-1')));
+  await assertSucceeds(getDoc(doc(db, 'works/work-1')));
+  await assertSucceeds(getDoc(doc(db, 'categories/infraestrutura')));
+  await assertSucceeds(getDoc(doc(db, 'statuses/registrada')));
+  await assertSucceeds(getDoc(doc(db, 'road_blocks/road-block-1')));
+  await assertFails(getDoc(doc(db, 'occurrences/occurrence-hidden')));
+  await assertFails(getDoc(doc(db, 'supports/occurrence-1_other')));
+});
+
+test('visitante não grava em coleções públicas', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(db, 'occurrences/visitor-occurrence'), occurrence()));
+  await assertFails(setDoc(doc(db, 'works/visitor-work'), {titulo: 'Tentativa'}));
+  await assertFails(setDoc(doc(db, 'categories/visitor-category'), {nome: 'Tentativa'}));
+  await assertFails(setDoc(doc(db, 'statuses/visitor-status'), {nome: 'Tentativa'}));
+  await assertFails(setDoc(doc(db, 'road_blocks/visitor-block'), {titulo: 'Tentativa'}));
+  await assertFails(
+    setDoc(doc(db, 'supports/occurrence-1_visitor'), {
+      occurrenceId: 'occurrence-1',
+      userId: 'visitor',
+      criadoEm: now,
+    }),
+  );
 });
