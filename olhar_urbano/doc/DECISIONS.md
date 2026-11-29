@@ -50,3 +50,59 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Divergência:** a regra revisada exige ocultar relatos moderados para visitantes, mas o contrato anterior não tinha um campo que permitisse consultas públicas comprovadamente seguras pelas regras do Firestore.
 - **Decisão:** `occurrences.visivel` é booleano obrigatório: novos relatos e os migrados recebem `true`; apenas `manager`/`admin` podem alterá-lo junto às atualizações institucionais. Visitantes consultam `occurrences` com `visivel == true`; autor e perfis elevados podem ler o próprio relato ou qualquer relato conforme suas permissões.
 - **Motivo:** regras do Firestore não filtram campos nem permitem uma consulta pública ampla que possa incluir registros ocultos. O campo explícito impede a leitura de conteúdo moderado por visitantes e mantém a consulta do mapa verificável.
+
+## D-008 — Fotos opcionais em Cloudinary unsigned
+
+- **Data:** 29/11/2026
+- **Divergência:** a documentação prevê foto, compressão e armazenamento, mas não fecha a configuração de upload nem o número de imagens.
+- **Decisão:** cada ocorrência pode ter uma única foto opcional em `photoUrl`. O app comprime para JPEG, limita o arquivo enviado a 5 MB e usa upload preset unsigned; somente `CLOUDINARY_CLOUD_NAME` e `CLOUDINARY_UPLOAD_PRESET` são lidos por `--dart-define`. O serviço e as regras aceitam somente URL HTTPS de imagem no host `res.cloudinary.com`; a regra limita o campo a 2048 caracteres.
+- **Motivo:** atende o MVP sem distribuir segredo no cliente e mantém relatos sem imagem quando o serviço não estiver configurado.
+
+## D-009 — Escala de impacto e classificação positiva
+
+- **Data:** 29/11/2026
+- **Divergência:** a escala de impacto está marcada como “A definir” e o modelo conceitual cita Ponto Positivo, mas o contrato Firestore consolidado só define `occurrences`.
+- **Decisão:** usar os valores `baixo`, `medio` e `alto` em `occurrences.impacto`. Representar pontos positivos na mesma coleção usando `categoryId: pontos_positivos`, com marcador/ícone e identificação próprios; não criar uma coleção paralela. O aviso de que relatos e apoios não são verificação oficial fica sempre visível no formulário e nos detalhes, sem checkbox, pois a documentação não exige ciência.
+- **Motivo:** escala curta, consistente com o formulário existente e sem afirmar que o impacto seja prioridade institucional; a classificação preserva o contrato único e reduz duplicação de dados.
+
+## D-010 — Contador transacional de apoios
+
+- **Data:** 29/11/2026
+- **Divergência:** a documentação diz expressamente que `apoiosCount` não existe e recomenda contar documentos em `supports`; porém, a coleção não tem leitura pública e a interface pública precisa exibir o total.
+- **Decisão:** manter os documentos determinísticos `supports/{occurrenceId}_{userId}`, sem leitura pública, e acrescentar `occurrences.apoiosCount`, atualizado somente na mesma transação que cria o apoio. As regras validam o incremento unitário e a existência do documento do apoio; não há operação para remover ou editar apoio nesta versão.
+- **Motivo:** permite exibir o total publicamente sem expor quem apoiou nem enfraquecer as permissões de leitura da coleção.
+
+## D-011 — Limite e execução dos filtros
+
+- **Data:** 29/11/2026
+- **Divergência:** os filtros combináveis não têm uma lista completa de índices definida e a documentação prevê consulta de região, categoria, status e período.
+- **Decisão:** buscar no mapa somente ocorrências `visivel == true`, ordenadas por `criadoEm` e limitadas às 500 mais recentes; os filtros combinados de categoria, status, bairro e período são aplicados no cliente. O perfil aplica os mesmos filtros aos próprios documentos visíveis, com limite de 500 registros recentes. Os índices compostos para visibilidade/data e usuário/visibilidade/data estão versionados.
+- **Motivo:** reduz o número máximo de documentos carregados por sessão e evita criar um índice para cada combinação de filtros; a lista não promete resultados além das 500 ocorrências mais recentes.
+
+## D-012 — Interdições cadastradas pelo painel futuro
+
+- **Data:** 29/11/2026
+- **Divergência:** a documentação coloca obras/interdições na Fase 3 e deixa a geometria de trechos “A decidir”.
+- **Decisão:** na Etapa 2, interdições são somente lidas/exibidas em lista e mapa quando houver latitude e longitude pontuais. Cadastro e atualização ficam restritos a `manager`/`admin` e serão realizados pelo painel da Etapa 3; não há interface de cadastro cidadão nem geometria de trechos.
+- **Motivo:** entrega a consulta pública sem inventar um contrato de segmentos viários.
+
+## D-013 — Notificações internas e retenção pendente
+
+- **Data:** 29/11/2026
+- **Divergência:** o contrato prevê mensagens geradas pelo painel ao mudar status, mas ainda não existe painel nem prazo de retenção aprovado.
+- **Decisão:** o app lista e marca como lidas notificações privadas do destinatário; a criação permanece com gestores/painel, sem push. O perfil só mostra contador e não há prazo de exclusão automática para dados, fotos ou notificações até decisão institucional.
+- **Motivo:** implementa a central in-app sem antecipar funções do painel nem inventar política de retenção.
+
+## D-014 — Validação de regras depende de JDK 11+
+
+- **Data:** 29/11/2026
+- **Divergência:** testes das regras foram escritos, mas o ambiente disponível não tem JDK 11 ou superior.
+- **Decisão:** registrar a execução do Emulator como pendente; não afirmar que as regras foram testadas. O comando para execução manual é `cd firebase && npm.cmd run test:rules`.
+- **Motivo:** a ausência do runtime bloqueia o Firebase Emulator, não a implementação nem os testes Flutter.
+
+## D-015 — Sem opção de relato anônimo no MVP
+
+- **Data:** 29/11/2026
+- **Divergência:** a documentação exige privacidade nas telas públicas, mas não define um fluxo de criação anônima.
+- **Decisão:** todos os relatos continuam vinculados ao usuário autenticado. O app não exibe nome, e-mail ou UID em telas públicas e não adiciona modo anônimo.
+- **Motivo:** mantém a rastreabilidade privada e não inventa uma política de anonimização que ainda está “A definir”.
