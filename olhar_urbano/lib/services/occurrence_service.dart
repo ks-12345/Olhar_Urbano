@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/firestore_collections.dart';
 
 class OccurrenceService {
   OccurrenceService({required this._firestore});
@@ -40,7 +41,7 @@ class OccurrenceService {
       throw ArgumentError('Selecione o impacto percebido.');
     }
 
-    return _firestore.collection('occurrences').add({
+    return _firestore.collection(FirestoreCollections.occurrences).add({
       'categoryId': categoryId,
       'descricao': normalizedDescription,
       'lat': lat,

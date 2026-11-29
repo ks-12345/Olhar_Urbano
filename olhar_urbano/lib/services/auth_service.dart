@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../utils/firestore_collections.dart';
 
 class AuthService {
   AuthService({
@@ -26,7 +27,7 @@ class AuthService {
     }
 
     await user.updateDisplayName(nome.trim());
-    await _firestore.collection('users').doc(user.uid).set({
+    await _firestore.collection(FirestoreCollections.users).doc(user.uid).set({
       'nome': nome.trim(),
       'email': email.trim(),
       'role': 'citizen',

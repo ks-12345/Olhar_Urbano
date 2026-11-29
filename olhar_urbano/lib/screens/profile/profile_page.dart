@@ -8,6 +8,7 @@ import '../../services/notification_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
 import '../../utils/occurrence_filters.dart';
+import '../../utils/firestore_collections.dart';
 import '../auth/auth_screen.dart';
 import '../notifications/notifications_page.dart';
 
@@ -141,7 +142,7 @@ class _PerfilLogado extends StatefulWidget {
 class _PerfilLogadoState extends State<_PerfilLogado> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = widget
       .firestore
-      .collection('occurrences')
+      .collection(FirestoreCollections.occurrences)
       .where('userId', isEqualTo: widget.usuario.uid)
       .where('visivel', isEqualTo: true)
       .orderBy('criadoEm', descending: true)

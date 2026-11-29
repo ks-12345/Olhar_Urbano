@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/road_block_model.dart';
+import '../../utils/firestore_collections.dart';
 import '../../models/work_model.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
@@ -20,10 +21,10 @@ class WorksPage extends StatefulWidget {
 class _WorksPageState extends State<WorksPage> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = widget
       .firestore
-      .collection('works')
+      .collection(FirestoreCollections.works)
       .snapshots();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _roadBlocksStream =
-      widget.firestore.collection('road_blocks').snapshots();
+      widget.firestore.collection(FirestoreCollections.roadBlocks).snapshots();
 
   String _filtro = 'todas';
 
