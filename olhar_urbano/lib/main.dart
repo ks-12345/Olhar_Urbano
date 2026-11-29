@@ -52,8 +52,8 @@ class OlharUrbanoApp extends StatelessWidget {
     super.key,
     FirebaseAuth? firebaseAuth,
     FirebaseFirestore? firestore,
-  })  : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  }) : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+       _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _firebaseAuth;
   final FirebaseFirestore _firestore;
@@ -80,10 +80,7 @@ class OlharUrbanoApp extends StatelessWidget {
           centerTitle: false,
         ),
       ),
-      home: MainNavigation(
-        firebaseAuth: _firebaseAuth,
-        firestore: _firestore,
-      ),
+      home: MainNavigation(firebaseAuth: _firebaseAuth, firestore: _firestore),
     );
   }
 }
@@ -109,8 +106,7 @@ class _MainNavigationState extends State<MainNavigation> {
   // CONTROLA A NAVEGAÇÃO E A AUTENTICAÇÃO
   Future<void> changePage(int index) async {
     // Apenas ações pessoais exigem autenticação. Mapa e obras são públicos.
-    if ((index == 2 || index == 4) &&
-        widget.firebaseAuth.currentUser == null) {
+    if ((index == 2 || index == 4) && widget.firebaseAuth.currentUser == null) {
       final resultado = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
@@ -135,10 +131,7 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(onNavigate: changePage),
-      MapPage(
-        firebaseAuth: widget.firebaseAuth,
-        firestore: widget.firestore,
-      ),
+      MapPage(firebaseAuth: widget.firebaseAuth, firestore: widget.firestore),
       ReportPage(
         firebaseAuth: widget.firebaseAuth,
         firestore: widget.firestore,
@@ -156,10 +149,7 @@ class _MainNavigationState extends State<MainNavigation> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: selectedIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: selectedIndex, children: pages),
       bottomNavigationBar: StreamBuilder<User?>(
         stream: widget.firebaseAuth.authStateChanges(),
         builder: (context, authSnapshot) {
@@ -167,7 +157,7 @@ class _MainNavigationState extends State<MainNavigation> {
           final notificationCount = user == null
               ? const Stream<int>.empty()
               : NotificationService(firestore: widget.firestore)
-                  .unreadCountFor(user.uid);
+                    .unreadCountFor(user.uid);
           return StreamBuilder<int>(
             stream: notificationCount,
             builder: (context, countSnapshot) {
@@ -232,11 +222,7 @@ class _MainNavigationState extends State<MainNavigation> {
         child: icon,
       );
     }
-    return Badge(
-      isLabelVisible: count > 0,
-      label: Text('$count'),
-      child: icon,
-    );
+    return Badge(isLabelVisible: count > 0, label: Text('$count'), child: icon);
   }
 }
 
@@ -244,10 +230,7 @@ class _MainNavigationState extends State<MainNavigation> {
 class HomePage extends StatelessWidget {
   final Future<void> Function(int) onNavigate;
 
-  const HomePage({
-    super.key,
-    required this.onNavigate,
-  });
+  const HomePage({super.key, required this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
@@ -289,10 +272,7 @@ class HomePage extends StatelessWidget {
                       ),
                       Text(
                         'A cidade pelos olhos de quem vive nela',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                        ),
+                        style: TextStyle(fontSize: 10, color: Colors.grey),
                       ),
                     ],
                   ),
@@ -323,10 +303,7 @@ class HomePage extends StatelessWidget {
 
             const Text(
               'Sua participação ajuda a construir uma cidade melhor.',
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.text,
-              ),
+              style: TextStyle(fontSize: 14, color: AppColors.text),
             ),
 
             const SizedBox(height: 25),
@@ -337,10 +314,7 @@ class HomePage extends StatelessWidget {
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    AppColors.primary,
-                    AppColors.secondary,
-                  ],
+                  colors: [AppColors.primary, AppColors.secondary],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -361,10 +335,7 @@ class HomePage extends StatelessWidget {
                   const Text(
                     'Identifique problemas urbanos e ajude '
                     'a transformar sua comunidade.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                   const SizedBox(height: 20),
                   ElevatedButton.icon(
@@ -453,26 +424,11 @@ class HomePage extends StatelessWidget {
                   icon: Icons.lightbulb_outline,
                   label: 'Iluminação',
                 ),
-                CategoryChip(
-                  icon: Icons.accessible,
-                  label: 'Acessibilidade',
-                ),
-                CategoryChip(
-                  icon: Icons.route,
-                  label: 'Infraestrutura',
-                ),
-                CategoryChip(
-                  icon: Icons.directions_bus,
-                  label: 'Transporte',
-                ),
-                CategoryChip(
-                  icon: Icons.warning_amber,
-                  label: 'Riscos',
-                ),
-                CategoryChip(
-                  icon: Icons.more_horiz,
-                  label: 'Outros',
-                ),
+                CategoryChip(icon: Icons.accessible, label: 'Acessibilidade'),
+                CategoryChip(icon: Icons.route, label: 'Infraestrutura'),
+                CategoryChip(icon: Icons.directions_bus, label: 'Transporte'),
+                CategoryChip(icon: Icons.warning_amber, label: 'Riscos'),
+                CategoryChip(icon: Icons.more_horiz, label: 'Outros'),
               ],
             ),
 
@@ -490,10 +446,7 @@ class HomePage extends StatelessWidget {
                   CircleAvatar(
                     radius: 30,
                     backgroundColor: Color(0xFFFFF0DE),
-                    child: Text(
-                      '🐱',
-                      style: TextStyle(fontSize: 32),
-                    ),
+                    child: Text('🐱', style: TextStyle(fontSize: 32)),
                   ),
                   SizedBox(width: 14),
                   Expanded(
@@ -512,10 +465,7 @@ class HomePage extends StatelessWidget {
                         Text(
                           'Ao registrar uma ocorrência, inclua fotos '
                           'e uma descrição detalhada.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.text,
-                          ),
+                          style: TextStyle(fontSize: 12, color: AppColors.text),
                         ),
                       ],
                     ),
@@ -529,10 +479,7 @@ class HomePage extends StatelessWidget {
             const Center(
               child: Text(
                 'Olhar Urbano • A cidade é de todos.',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.grey,
-                ),
+                style: TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ),
           ],
@@ -567,19 +514,13 @@ class QuickAccessCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(
-            color: Colors.grey.withValues(alpha: 0.12),
-          ),
+          border: Border.all(color: Colors.grey.withValues(alpha: 0.12)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              color: AppColors.primary,
-              size: 27,
-            ),
+            Icon(icon, color: AppColors.primary, size: 27),
             const SizedBox(height: 9),
             Text(
               title,
@@ -592,10 +533,7 @@ class QuickAccessCard extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               subtitle,
-              style: const TextStyle(
-                fontSize: 10,
-                color: Colors.grey,
-              ),
+              style: const TextStyle(fontSize: 10, color: Colors.grey),
             ),
           ],
         ),
@@ -609,31 +547,16 @@ class CategoryChip extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const CategoryChip({
-    super.key,
-    required this.icon,
-    required this.label,
-  });
+  const CategoryChip({super.key, required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Chip(
-      avatar: Icon(
-        icon,
-        size: 17,
-        color: AppColors.primary,
-      ),
-      label: Text(
-        label,
-        style: const TextStyle(fontSize: 11),
-      ),
+      avatar: Icon(icon, size: 17, color: AppColors.primary),
+      label: Text(label, style: const TextStyle(fontSize: 11)),
       backgroundColor: Colors.white,
-      side: BorderSide(
-        color: Colors.grey.withValues(alpha: 0.15),
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
   }
 }
@@ -666,13 +589,14 @@ class ReportPage extends StatefulWidget {
     CloudinaryService? cloudinaryService,
     OccurrenceService? occurrenceService,
     this.addressGeocoder,
-  })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        firestore = firestore ?? FirebaseFirestore.instance,
-        cloudinaryService = cloudinaryService ?? CloudinaryService(),
-        occurrenceService = occurrenceService ??
-            OccurrenceService(
-              firestore: firestore ?? FirebaseFirestore.instance,
-            );
+  }) : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+       firestore = firestore ?? FirebaseFirestore.instance,
+       cloudinaryService = cloudinaryService ?? CloudinaryService(),
+       occurrenceService =
+           occurrenceService ??
+           OccurrenceService(
+             firestore: firestore ?? FirebaseFirestore.instance,
+           );
 
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
@@ -710,6 +634,7 @@ class _ReportPageState extends State<ReportPage> {
     final r = Random.secure();
     return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
   }
+
   bool _salvando = false;
   bool _enviandoFoto = false;
   double _progressoUpload = 0;
@@ -735,9 +660,7 @@ class _ReportPageState extends State<ReportPage> {
 
   void _mostrarMensagem(String texto) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
 
   // Chamado a cada letra digitada; espera o usuário parar um instante.
@@ -788,23 +711,26 @@ class _ReportPageState extends State<ReportPage> {
       final lista = googlePlacesApiKey.isNotEmpty
           ? await _sugestoesGoogle(busca)
           : geoapifyApiKey.isNotEmpty
-              ? await _sugestoesGeoapify(busca)
-              : await _sugestoesPhoton(busca);
+          ? await _sugestoesGeoapify(busca)
+          : await _sugestoesPhoton(busca);
 
       // Ignora respostas antigas se o usuário já digitou mais.
       if (!mounted || busca != _ultimaBusca) return;
       setState(() {
         _sugestoes = lista;
-        _avisoSugestoes =
-            lista.isEmpty ? 'Nenhuma sugestão encontrada.' : null;
+        _avisoSugestoes = lista.isEmpty ? 'Nenhuma sugestão encontrada.' : null;
       });
-    } catch (e) {
-      debugPrint('Erro ao buscar sugestões: $e');
+    } catch (error, stackTrace) {
+      debugPrint('Erro ao buscar sugestões: $error\n$stackTrace');
       if (mounted && busca == _ultimaBusca) {
         setState(() {
           _sugestoes = [];
-          _avisoSugestoes = 'Não foi possível buscar sugestões ($e).';
+          _avisoSugestoes = 'Não foi possível buscar sugestões.';
         });
+        _mostrarMensagem(
+          'Não foi possível buscar sugestões de endereço. Você pode tentar '
+          'novamente ou informar o endereço manualmente.',
+        );
       }
     } finally {
       if (mounted && busca == _ultimaBusca) {
@@ -869,13 +795,15 @@ class _ReportPageState extends State<ReportPage> {
       {'sessionToken': _sessionToken},
     );
 
-    final resposta = await http.get(
-      uri,
-      headers: {
-        'X-Goog-Api-Key': googlePlacesApiKey,
-        'X-Goog-FieldMask': 'location',
-      },
-    ).timeout(const Duration(seconds: 8));
+    final resposta = await http
+        .get(
+          uri,
+          headers: {
+            'X-Goog-Api-Key': googlePlacesApiKey,
+            'X-Goog-FieldMask': 'location',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
 
     if (resposta.statusCode != 200) {
       throw Exception('Não foi possível obter a localização do endereço.');
@@ -952,14 +880,11 @@ class _ReportPageState extends State<ReportPage> {
           ? (numero != null ? '$rua, $numero' : rua)
           : (nome ?? 'Local sem nome');
 
-      final subtitulo = [
-        props['district'],
-        props['city'] ?? props['county'],
-        props['state'],
-      ]
-          .whereType<String>()
-          .where((parte) => parte.trim().isNotEmpty)
-          .join(', ');
+      final subtitulo =
+          [props['district'], props['city'] ?? props['county'], props['state']]
+              .whereType<String>()
+              .where((parte) => parte.trim().isNotEmpty)
+              .join(', ');
 
       lista.add(
         _Sugestao(
@@ -990,8 +915,11 @@ class _ReportPageState extends State<ReportPage> {
       try {
         await _coordenadasGoogle(sugestao);
         if (mounted) setState(() {});
-      } catch (e) {
-        _mostrarMensagem(e.toString().replaceFirst('Exception: ', ''));
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Falha ao obter coordenadas do endereço: $error\n$stackTrace',
+        );
+        _mostrarMensagem(error.toString().replaceFirst('Exception: ', ''));
       } finally {
         // Encerra a sessão de cobrança do autocomplete.
         _sessionToken = _novoSessionToken();
@@ -1033,10 +961,9 @@ class _ReportPageState extends State<ReportPage> {
       try {
         if (kIsWeb) throw UnsupportedError('geocoding indisponível na web');
 
-        final enderecos = await _geocoding.placemarkFromCoordinates(
-          posicao.latitude,
-          posicao.longitude,
-        ).timeout(const Duration(seconds: 8));
+        final enderecos = await _geocoding
+            .placemarkFromCoordinates(posicao.latitude, posicao.longitude)
+            .timeout(const Duration(seconds: 8));
 
         if (enderecos.isNotEmpty) {
           final local = enderecos.first;
@@ -1067,9 +994,7 @@ class _ReportPageState extends State<ReportPage> {
       _mostrarMensagem('Localização obtida pelo GPS.');
     } catch (e) {
       debugPrint('Falha ao obter localização pelo GPS: $e');
-      _mostrarMensagem(
-        e.toString().replaceFirst('Exception: ', ''),
-      );
+      _mostrarMensagem(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) {
         setState(() => _buscandoLocalizacao = false);
@@ -1102,8 +1027,7 @@ class _ReportPageState extends State<ReportPage> {
         'format': 'json',
         'limit': '1',
       });
-      final resposta =
-          await http.get(uri).timeout(const Duration(seconds: 10));
+      final resposta = await http.get(uri).timeout(const Duration(seconds: 10));
 
       if (resposta.statusCode != 200) {
         throw Exception('Falha ao buscar o endereço (${resposta.statusCode}).');
@@ -1119,7 +1043,8 @@ class _ReportPageState extends State<ReportPage> {
       return;
     }
 
-    final resultados = await _geocoding.locationFromAddress(endereco)
+    final resultados = await _geocoding
+        .locationFromAddress(endereco)
         .timeout(const Duration(seconds: 10));
 
     if (resultados.isEmpty) {
@@ -1216,7 +1141,7 @@ class _ReportPageState extends State<ReportPage> {
       _mostrarMensagem(
         fotoIgnorada
             ? 'Ocorrência registrada sem foto porque o Cloudinary não está '
-                'configurado.'
+                  'configurado.'
             : 'Ocorrência registrada com sucesso!',
       );
     } catch (error, stackTrace) {
@@ -1263,6 +1188,7 @@ class _ReportPageState extends State<ReportPage> {
 
   Future<void> _selecionarFoto(ImageSource source) async {
     if (!widget.cloudinaryService.configurado) {
+      debugPrint('Cloudinary não configurado; o relato continuará sem foto.');
       _mostrarMensagem(
         'O envio de fotos ainda não está configurado. Você pode registrar '
         'a ocorrência sem foto.',
@@ -1277,14 +1203,17 @@ class _ReportPageState extends State<ReportPage> {
         imageQuality: 85,
       );
       if (arquivo == null) return;
-      final foto = await widget.cloudinaryService
-          .comprimir(await arquivo.readAsBytes());
+      final foto = await widget.cloudinaryService.comprimir(
+        await arquivo.readAsBytes(),
+      );
       if (mounted) setState(() => _foto = foto);
     } on StateError catch (error, stackTrace) {
       debugPrint('Falha ao preparar a foto: $error\n$stackTrace');
       _mostrarMensagem(error.message);
     } catch (error, stackTrace) {
-      debugPrint('Falha ao selecionar ou comprimir a foto: $error\n$stackTrace');
+      debugPrint(
+        'Falha ao selecionar ou comprimir a foto: $error\n$stackTrace',
+      );
       _mostrarMensagem('Não foi possível preparar a foto. Tente novamente.');
     }
   }
@@ -1294,10 +1223,20 @@ class _ReportPageState extends State<ReportPage> {
       final source = await showModalBottomSheet<ImageSource>(
         context: context,
         builder: (context) => SafeArea(
-          child: Wrap(children: [
-            ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Usar câmera'), onTap: () => Navigator.pop(context, ImageSource.camera)),
-            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Escolher da galeria'), onTap: () => Navigator.pop(context, ImageSource.gallery)),
-          ]),
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Usar câmera'),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Escolher da galeria'),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+            ],
+          ),
         ),
       );
       if (source != null) await _selecionarFoto(source);
@@ -1443,10 +1382,9 @@ class _ReportPageState extends State<ReportPage> {
                         )
                       : null,
                 ),
-                validator: (valor) =>
-                    valor == null || valor.trim().isEmpty
-                        ? 'Informe o endereço ou use o GPS.'
-                        : null,
+                validator: (valor) => valor == null || valor.trim().isEmpty
+                    ? 'Informe o endereço ou use o GPS.'
+                    : null,
               ),
               const SizedBox(height: 16),
 
@@ -1483,7 +1421,9 @@ class _ReportPageState extends State<ReportPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey.withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: Colors.grey.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -1644,11 +1584,7 @@ class SectionPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 20),
-            Icon(
-              icon,
-              size: 42,
-              color: AppColors.primary,
-            ),
+            Icon(icon, size: 42, color: AppColors.primary),
             const SizedBox(height: 20),
             Text(
               title,
@@ -1706,10 +1642,7 @@ class SectionPage extends StatelessWidget {
 class FirebaseErrorApp extends StatelessWidget {
   final String error;
 
-  const FirebaseErrorApp({
-    super.key,
-    required this.error,
-  });
+  const FirebaseErrorApp({super.key, required this.error});
 
   @override
   Widget build(BuildContext context) {
@@ -1723,19 +1656,12 @@ class FirebaseErrorApp extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.cloud_off,
-                  size: 60,
-                  color: Colors.red,
-                ),
+                const Icon(Icons.cloud_off, size: 60, color: Colors.red),
                 const SizedBox(height: 20),
                 const Text(
                   'Não foi possível conectar ao Firebase',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 Text(
