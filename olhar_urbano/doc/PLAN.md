@@ -16,7 +16,7 @@
 | Coleção atual | Campos usados | Contrato documentado | Ação da Etapa 1 |
 | --- | --- | --- | --- |
 | `users` | `uid`, `nome`, `email`, `tipo`, `criadoEm`, `ativo` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` | trocar `tipo` por `role`; não gravar `uid`/`ativo` no novo contrato |
-| `ocorrencias` | `categoria`, `descricao`, `endereco`, `latitude`, `longitude`, `usuarioId`, `status`, `criadoEm` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm` | migrar para `occurrences` e refatorar consumidores |
+| `ocorrencias` | `categoria`, `descricao`, `endereco`, `latitude`, `longitude`, `usuarioId`, `status`, `criadoEm` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm` | migrar para `occurrences` e refatorar consumidores |
 | `obras` | `titulo`, `descricao`, `endereco`, `status`, `latitude`, `longitude`, `previsao`, `criadoEm` | `works`: `titulo`, `descricao`, `lat`, `lng`, `periodo`, `status`, `criadoPor`, `criadoEm` | migrar para `works`; manter `endereco` como extensão de apresentação documentada nesta decisão |
 | — | — | `categories`, `statuses`, `supports`, `road_blocks`, `notifications` | previstos no contrato; somente regras/índices nesta etapa quando aplicável |
 
@@ -24,15 +24,22 @@ Status inicial do app: `aberta`/`andamento`/`resolvida`; status documentados par
 
 ### Validação inicial — 29/11/2026
 
-Os comandos abaixo foram tentados antes de qualquer alteração de código, mas não puderam ser executados porque `flutter` não está disponível no `PATH` deste ambiente:
+O Flutter 3.50.1 e o Dart 3.14.0 estão disponíveis neste ambiente. Antes das alterações desta retomada:
 
 ```powershell
-flutter pub get
-flutter analyze
-flutter test
+flutter pub get # concluído com sucesso
+flutter analyze # 9 itens preexistentes
+flutter test # 1 teste, 1 falha preexistente
 ```
 
-Assim, não há diagnóstico automatizado inicial de erros pré-existentes. Ação manual: instalar/configurar o Flutter SDK no `PATH` e executar os três comandos na raiz deste app.
+O `flutter analyze` reportou 8 informações de depreciação em `package:flutter/material.dart` sugerindo `material_ui` e 1 warning de import não usado em `test/widget_test.dart`. A migração para `material_ui` fica fora do escopo; o import não usado deve ser corrigido ao alterar o teste. O `flutter test` falhou no único caso, `App starts smoke test`, com `[core/no-app] No Firebase App '[DEFAULT]' has been created`, pois `MapPage`, `WorksPage` e `ProfilePage` acessavam instâncias Firebase na construção. Não se deve mascarar isso com uma inicialização Firebase falsa no teste; a correção prevista é injeção de dependência e fakes.
+
+### Validação da Etapa 1 — 29/11/2026
+
+- `flutter pub get`, `flutter analyze` e `flutter test` não puderam ser executados nesta sessão: o comando `flutter` (e também `dart`) não está no `PATH` disponível para o agente.
+- `node --check tools/migrate_firestore.js` e `node --check firebase/tests/firestore.rules.test.js` passaram.
+- `npm.cmd run test:rules` iniciou o Firebase Emulator, mas falhou antes de executar os testes porque o ambiente possui apenas Java 8; a versão atual do `firebase-tools` requer JDK 11 ou superior. Também houve falhas não fatais de rede/autenticação do Firebase CLI neste sandbox.
+- Após corrigir o ambiente, executar `flutter pub get` para resolver `fake_cloud_firestore` e `firebase_auth_mocks`, seguido de `flutter analyze`, `flutter test` e `npm.cmd run test:rules` em `firebase/`.
 
 ## Plano das 22 tarefas
 
@@ -56,13 +63,13 @@ Assim, não há diagnóstico automatizado inicial de erros pré-existentes. Aç�
 | 16 | 3 | Painel institucional web | app web, autenticação, regras | Depende de variáveis Firebase e perfis `manager`/`admin` manuais |
 | 17 | 4 | Melhorias gerais de acessibilidade | widgets e semântica | Validar leitor de tela, contraste e foco sem quebrar mapa |
 | 18 | 4 | Alternativa textual acessível ao mapa | tela/listagem de ocorrências | Deve refletir filtros e estado de carregamento/erro |
-| 19 | 4 | Documentar acessibilidade | `docs/acessibilidade.md` | Critérios técnicos ainda parcialmente a definir no TCC |
+| 19 | 4 | Documentar acessibilidade | `doc/acessibilidade.md` | Critérios técnicos ainda parcialmente a definir no TCC |
 | 20 | 5 | Ampliar testes unitários, widget e integração | `test/`, testes do Emulator | Firebase/Flutter tooling deve estar disponível |
-| 21 | 5 | Roteiro de testes de usabilidade | `docs/` | Recrutamento e execução são ações manuais do grupo |
-| 22 | 5 | Atualizar README e manual operacional | `README.md`, `docs/` | Manter ações manuais e variáveis sem credenciais |
+| 21 | 5 | Roteiro de testes de usabilidade | `doc/` | Recrutamento e execução são ações manuais do grupo |
+| 22 | 5 | Atualizar README e manual operacional | `README.md`, `doc/` | Manter ações manuais e variáveis sem credenciais |
 
 ## Dependências e riscos transversais
 
-- A documentação consolidada está fisicamente em `doc/documentacao-consolidada.md`, embora suas próprias referências indiquem `docs/`; esta divergência está registrada em `DECISIONS.md`.
+- A documentação consolidada e os documentos de continuidade ficam em `doc/`; referências antigas a `docs/` foram removidas do `AGENTS.md`.
 - A raiz Git é `C:/Users/brend/Desktop/Olhar_Urbano`, enquanto este app é o subdiretório `olhar_urbano`. Há alterações pré-existentes fora do escopo no repositório pai, que não serão incluídas em commits.
 - A publicação de regras, a criação de categorias e perfis elevados e a execução de migração remota exigem acesso ao Firebase Console/credenciais fora deste ambiente.

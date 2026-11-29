@@ -20,4 +20,4 @@ Após backup no Console Firebase e revisão da simulação, execute a cópia:
 node tools/migrate_firestore.js --project SEU_PROJECT_ID --execute
 ```
 
-Os documentos legados só são migrados quando possuem todos os dados obrigatórios do novo contrato. Em especial, ocorrências antigas sem `bairro` são listadas e devem ser completadas manualmente antes de uma nova execução. O script não remove `ocorrencias` nem `obras`; a remoção, se desejada, é uma ação manual posterior ao aceite da migração.
+Os documentos legados só são migrados quando possuem todos os dados obrigatórios do novo contrato. Em especial, ocorrências antigas sem `bairro` são listadas e devem ser completadas manualmente antes de uma nova execução. O script mapeia `aberta` para `registrada`, `andamento` para `em_andamento` e `resolvida` para `resolvida`, além de gravar `visivel: true` nos documentos migrados. O script não remove `ocorrencias` nem `obras`; a remoção, se desejada, é uma ação manual posterior ao aceite da migração.

@@ -1,6 +1,6 @@
 # Firestore: publicação e perfis elevados
 
-As regras e os índices versionados são a cópia oficial. Para publicar no projeto correto, após instalar o Firebase CLI e autenticar em uma conta proprietária, execute na raiz deste app:
+As regras e os índices versionados são a cópia oficial. A leitura pública é limitada a `occurrences` com `visivel: true`, `works`, `categories`, `statuses` e `road_blocks`; coleções pessoais e apoios não têm leitura pública. Para publicar no projeto correto, após instalar o Firebase CLI e autenticar em uma conta proprietária, execute na raiz deste app:
 
 ```powershell
 npx firebase-tools deploy --only firestore --project SEU_PROJECT_ID
