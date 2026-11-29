@@ -1,16 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../models/road_block_model.dart';
 import '../../models/work_model.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
 
 // OBRAS PÚBLICAS (coleção "obras" do Firestore)
 class WorksPage extends StatefulWidget {
-  WorksPage({
-    super.key,
-    FirebaseFirestore? firestore,
-  }) : firestore = firestore ?? FirebaseFirestore.instance;
+  WorksPage({super.key, FirebaseFirestore? firestore})
+    : firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore firestore;
 
@@ -19,8 +18,12 @@ class WorksPage extends StatefulWidget {
 }
 
 class _WorksPageState extends State<WorksPage> {
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
-      widget.firestore.collection('works').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = widget
+      .firestore
+      .collection('works')
+      .snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _roadBlocksStream =
+      widget.firestore.collection('road_blocks').snapshots();
 
   String _filtro = 'todas';
 
@@ -51,8 +54,11 @@ class _WorksPageState extends State<WorksPage> {
           }
 
           final todas = snapshot.data!.docs.map(Work.fromDoc).toList()
-            ..sort((a, b) => (b.criadoEm ?? DateTime(2000))
-                .compareTo(a.criadoEm ?? DateTime(2000)));
+            ..sort(
+              (a, b) => (b.criadoEm ?? DateTime(2000)).compareTo(
+                a.criadoEm ?? DateTime(2000),
+              ),
+            );
 
           final obras = _filtro == 'todas'
               ? todas
@@ -62,8 +68,11 @@ class _WorksPageState extends State<WorksPage> {
             padding: const EdgeInsets.all(20),
             children: [
               const SizedBox(height: 8),
-              const Icon(Icons.construction_outlined,
-                  size: 42, color: AppColors.primary),
+              const Icon(
+                Icons.construction_outlined,
+                size: 42,
+                color: AppColors.primary,
+              ),
               const SizedBox(height: 14),
               const Text(
                 'Obras públicas',
@@ -88,8 +97,10 @@ class _WorksPageState extends State<WorksPage> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          label: Text(f.value,
-                              style: const TextStyle(fontSize: 12)),
+                          label: Text(
+                            f.value,
+                            style: const TextStyle(fontSize: 12),
+                          ),
                           selected: _filtro == f.key,
                           onSelected: (_) => setState(() => _filtro = f.key),
                         ),
@@ -104,15 +115,114 @@ class _WorksPageState extends State<WorksPage> {
                   child: MensagemCentral(
                     icone: Icons.engineering_outlined,
                     titulo: 'Nenhuma obra por aqui',
-                    detalhe: 'Quando houver obras cadastradas, '
+                    detalhe:
+                        'Quando houver obras cadastradas, '
                         'elas aparecerão nesta lista.',
                   ),
                 )
               else
                 for (final obra in obras) _CartaoObra(obra: obra),
+              const SizedBox(height: 28),
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _roadBlocksStream,
+                builder: (context, blockSnapshot) {
+                  if (blockSnapshot.hasError) {
+                    return const MensagemCentral(
+                      icone: Icons.cloud_off,
+                      titulo: 'Não foi possível carregar as interdições',
+                      detalhe: 'Verifique sua conexão e tente novamente.',
+                    );
+                  }
+                  if (blockSnapshot.connectionState ==
+                          ConnectionState.waiting &&
+                      !blockSnapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final blocks = (blockSnapshot.data?.docs ?? [])
+                      .map(RoadBlock.fromDoc)
+                      .toList();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Interdições',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.dark,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (blocks.isEmpty)
+                        const Text(
+                          'Nenhuma interdição cadastrada no momento.',
+                          style: TextStyle(color: AppColors.text),
+                        )
+                      else
+                        for (final block in blocks)
+                          _CartaoInterdicao(block: block),
+                    ],
+                  );
+                },
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _CartaoInterdicao extends StatelessWidget {
+  const _CartaoInterdicao({required this.block});
+
+  final RoadBlock block;
+
+  @override
+  Widget build(BuildContext context) {
+    final periodo = [
+      if (block.inicio != null) 'Início: ${formatarData(block.inicio)}',
+      if (block.fim != null) 'Fim: ${formatarData(block.fim)}',
+    ].join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.deepPurple.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.block, color: Colors.deepPurple),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  block.titulo,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.dark,
+                  ),
+                ),
+              ),
+              StatusChip(status: block.status),
+            ],
+          ),
+          if (block.descricao.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              block.descricao,
+              style: const TextStyle(color: AppColors.text),
+            ),
+          ],
+          if (periodo.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(periodo, style: const TextStyle(color: AppColors.text)),
+          ],
+        ],
       ),
     );
   }
@@ -146,8 +256,11 @@ class _CartaoObra extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.construction,
-                    color: AppColors.primary, size: 22),
+                child: const Icon(
+                  Icons.construction,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
