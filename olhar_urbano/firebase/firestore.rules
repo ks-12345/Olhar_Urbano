@@ -51,7 +51,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'userId', 'categoryId', 'descricao', 'photoUrl', 'lat', 'lng',
-          'bairro', 'status', 'visivel', 'previsaoResolucao', 'criadoEm', 'atualizadoEm'
+          'bairro', 'status', 'visivel', 'previsaoResolucao', 'criadoEm',
+          'atualizadoEm', 'impacto', 'apoiosCount'
         ])
         && data.userId is string
         && data.categoryId is string && data.categoryId.size() > 0
@@ -62,9 +63,42 @@ service cloud.firestore {
         && data.bairro is string && data.bairro.size() >= 2 && data.bairro.size() <= 120
         && isValidOccurrenceStatus(data.status)
         && data.visivel is bool
+        && (!('impacto' in data)
+          || data.impacto in ['baixo', 'medio', 'alto'])
+        && (!('apoiosCount' in data)
+          || (data.apoiosCount is int && data.apoiosCount >= 0))
         && data.criadoEm is timestamp && data.atualizadoEm is timestamp
-        && (!('photoUrl' in data) || data.photoUrl is string)
+        && (!('photoUrl' in data)
+          || (data.photoUrl is string
+            && data.photoUrl.size() <= 2048
+            && data.photoUrl.matches('https://res\\.cloudinary\\.com/[^\\s]+')))
         && (!('previsaoResolucao' in data) || data.previsaoResolucao is timestamp);
+    }
+
+    function validRoadBlock(data) {
+      return data.keys().hasAll([
+          'titulo', 'descricao', 'status', 'criadoPor', 'criadoEm'
+        ])
+        && data.keys().hasOnly([
+          'titulo', 'descricao', 'lat', 'lng', 'periodo', 'status',
+          'criadoPor', 'criadoEm'
+        ])
+        && data.titulo is string && data.titulo.size() > 0
+          && data.titulo.size() <= 160
+        && data.descricao is string && data.descricao.size() <= 2000
+        && data.status is string && data.status.size() > 0
+        && data.criadoPor is string && data.criadoEm is timestamp
+        && (('lat' in data && 'lng' in data)
+          || (!('lat' in data) && !('lng' in data)))
+        && (!('lat' in data)
+          || (data.lat is number && data.lat >= -90 && data.lat <= 90
+            && data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && (!('periodo' in data) || (
+          data.periodo is map
+          && data.periodo.keys().hasOnly(['inicio', 'fim'])
+          && (!('inicio' in data.periodo) || data.periodo.inicio is timestamp)
+          && (!('fim' in data.periodo) || data.periodo.fim is timestamp)
+        ));
     }
 
     function validWork(data) {
@@ -119,6 +153,8 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'registrada'
         && request.resource.data.visivel == true
+        && request.resource.data.impacto in ['baixo', 'medio', 'alto']
+        && request.resource.data.apoiosCount == 0
         && !('previsaoResolucao' in request.resource.data);
       allow update: if validOccurrence(request.resource.data) && (
         (signedIn() && resource.data.userId == request.auth.uid
@@ -126,6 +162,16 @@ service cloud.firestore {
           && request.resource.data.status == resource.data.status
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['descricao', 'photoUrl', 'atualizadoEm']))
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['apoiosCount'])
+          && request.resource.data.apoiosCount
+            == resource.data.get('apoiosCount', 0) + 1
+          && !exists(/databases/$(database)/documents/supports/$(id + '_' + request.auth.uid))
+          && getAfter(/databases/$(database)/documents/supports/$(id + '_' + request.auth.uid)).data.userId
+            == request.auth.uid
+          && getAfter(/databases/$(database)/documents/supports/$(id + '_' + request.auth.uid)).data.occurrenceId
+            == id)
         || (isManager()
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'visivel', 'previsaoResolucao', 'atualizadoEm']))
@@ -143,9 +189,12 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.criadoEm is timestamp
         && supportId == request.resource.data.occurrenceId + '_' + request.auth.uid
-        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId));
+        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId))
+        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.visivel == true
+        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.apoiosCount
+          == get(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.get('apoiosCount', 0) + 1;
       allow update: if false;
-      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if false;
     }
 
     match /works/{id} {
@@ -160,13 +209,17 @@ service cloud.firestore {
 
     match /road_blocks/{id} {
       allow read: if true;
-      allow create, update: if isManager();
+      allow create: if isManager() && validRoadBlock(request.resource.data)
+        && request.resource.data.criadoPor == request.auth.uid;
+      allow update: if isManager() && validRoadBlock(request.resource.data)
+        && request.resource.data.criadoPor == resource.data.criadoPor
+        && request.resource.data.criadoEm == resource.data.criadoEm;
       allow delete: if isAdmin();
     }
 
     match /notifications/{id} {
       allow read: if signedIn()
-        && (resource.data.userId == request.auth.uid || isManager());
+        && resource.data.userId == request.auth.uid;
       allow create: if isManager()
         && request.resource.data.keys().hasAll(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
         && request.resource.data.keys().hasOnly(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
@@ -178,7 +231,8 @@ service cloud.firestore {
         && request.resource.data.criadoEm is timestamp;
       allow update: if signedIn() && resource.data.userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida'])
-        && request.resource.data.lida is bool;
+        && resource.data.lida == false
+        && request.resource.data.lida == true;
       allow delete: if false;
     }
 

@@ -37,6 +37,8 @@ function occurrence(userId = 'citizen') {
     bairro: 'Centro',
     status: 'registrada',
     visivel: true,
+    impacto: 'medio',
+    apoiosCount: 0,
     criadoEm: now,
     atualizadoEm: now,
   };
@@ -121,6 +123,40 @@ test('cidadão cria somente a própria ocorrência registrada e válida', async 
   );
 });
 
+test('ocorrência valida impacto e URL Cloudinary limitada', async () => {
+  const db = testEnv.authenticatedContext('citizen').firestore();
+  await assertSucceeds(
+    setDoc(doc(db, 'occurrences/with-photo'), {
+      ...occurrence(),
+      photoUrl: 'https://res.cloudinary.com/demo/image/upload/photo.jpg',
+    }),
+  );
+  await assertFails(
+    setDoc(doc(db, 'occurrences/external-photo'), {
+      ...occurrence(),
+      photoUrl: 'https://example.com/photo.jpg',
+    }),
+  );
+  await assertFails(
+    setDoc(doc(db, 'occurrences/invalid-impact'), {
+      ...occurrence(),
+      impacto: 'critico',
+    }),
+  );
+  await assertFails(
+    setDoc(doc(db, 'occurrences/oversized-photo-url'), {
+      ...occurrence(),
+      photoUrl: `https://res.cloudinary.com/demo/image/upload/${'x'.repeat(2050)}`,
+    }),
+  );
+  await assertSucceeds(
+    setDoc(doc(db, 'occurrences/positive'), {
+      ...occurrence(),
+      categoryId: 'pontos_positivos',
+    }),
+  );
+});
+
 test('cidadão não altera status nem apaga ocorrência', async () => {
   const db = testEnv.authenticatedContext('citizen').firestore();
   await assertFails(updateDoc(doc(db, 'occurrences/occurrence-1'), {status: 'resolvida'}));
@@ -140,7 +176,21 @@ test('gestor atualiza status e administrador pode apagar ocorrência', async () 
   await assertSucceeds(deleteDoc(doc(adminDb, 'occurrences/occurrence-1')));
 });
 
-test('usuário cria e apaga apenas o próprio apoio', async () => {
+test('contagem de apoios não pode ser alterada sem criar o apoio correspondente', async () => {
+  const db = testEnv.authenticatedContext('citizen').firestore();
+  await assertFails(
+    updateDoc(doc(db, 'occurrences/occurrence-1'), {apoiosCount: 1}),
+  );
+  await assertFails(
+    setDoc(doc(db, 'supports/occurrence-1_citizen'), {
+      occurrenceId: 'occurrence-1',
+      userId: 'citizen',
+      criadoEm: now,
+    }),
+  );
+});
+
+test('apoio único atualiza o contador na mesma transação e não pode ser removido', async () => {
   const db = testEnv.authenticatedContext('citizen').firestore();
   const support = doc(db, 'supports/occurrence-1_citizen');
   const data = {
@@ -149,9 +199,16 @@ test('usuário cria e apaga apenas o próprio apoio', async () => {
     criadoEm: now,
   };
 
-  await assertSucceeds(setDoc(support, data));
-  await assertSucceeds(deleteDoc(support));
-  await assertFails(deleteDoc(doc(db, 'supports/occurrence-1_other')));
+  const occurrenceRef = doc(db, 'occurrences/occurrence-1');
+  await assertSucceeds(db.runTransaction(async (transaction) => {
+    transaction.set(support, data);
+    transaction.update(occurrenceRef, {apoiosCount: 1});
+  }));
+  await assertFails(db.runTransaction(async (transaction) => {
+    transaction.set(support, data);
+    transaction.update(occurrenceRef, {apoiosCount: 2});
+  }));
+  await assertFails(deleteDoc(support));
 });
 
 test('dados pessoais e notificações ficam restritos ao dono e à gestão', async () => {
@@ -163,8 +220,48 @@ test('dados pessoais e notificações ficam restritos ao dono e à gestão', asy
   await assertSucceeds(getDoc(doc(managerDb, 'users/citizen')));
   await assertFails(getDoc(doc(otherDb, 'users/citizen')));
   await assertSucceeds(getDoc(doc(citizenDb, 'notifications/notification-1')));
-  await assertSucceeds(getDoc(doc(managerDb, 'notifications/notification-1')));
+  await assertFails(getDoc(doc(managerDb, 'notifications/notification-1')));
   await assertFails(getDoc(doc(otherDb, 'notifications/notification-1')));
+});
+
+test('destinatário só pode marcar a própria notificação como lida', async () => {
+  const ownerDb = testEnv.authenticatedContext('citizen').firestore();
+  await assertSucceeds(
+    updateDoc(doc(ownerDb, 'notifications/notification-1'), {lida: true}),
+  );
+  await assertFails(
+    updateDoc(doc(ownerDb, 'notifications/notification-1'), {mensagem: 'alterada'}),
+  );
+  const otherDb = testEnv.authenticatedContext('other').firestore();
+  await assertFails(
+    updateDoc(doc(otherDb, 'notifications/notification-1'), {lida: true}),
+  );
+});
+
+test('somente gestão cadastra interdição válida', async () => {
+  const managerDb = testEnv.authenticatedContext('manager').firestore();
+  await assertSucceeds(
+    setDoc(doc(managerDb, 'road_blocks/block-2'), {
+      titulo: 'Rua fechada',
+      descricao: 'Interdição temporária.',
+      lat: -22.5643,
+      lng: -47.4017,
+      periodo: {inicio: now, fim: now},
+      status: 'ativa',
+      criadoPor: 'manager',
+      criadoEm: now,
+    }),
+  );
+  const citizenDb = testEnv.authenticatedContext('citizen').firestore();
+  await assertFails(
+    setDoc(doc(citizenDb, 'road_blocks/block-3'), {
+      titulo: 'Tentativa',
+      descricao: '',
+      status: 'ativa',
+      criadoPor: 'citizen',
+      criadoEm: now,
+    }),
+  );
 });
 
 test('usuário não pode se autopromover, mas cria seu perfil citizen', async () => {
