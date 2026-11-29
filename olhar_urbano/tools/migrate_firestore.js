@@ -112,6 +112,7 @@ async function migrateOccurrences() {
       lng,
       bairro,
       status: statusMap[normalize(data.status)] || 'registrada',
+      visivel: true,
       criadoEm: timestampOrNow(data.criadoEm),
       atualizadoEm: timestampOrNow(data.atualizadoEm || data.criadoEm),
     };

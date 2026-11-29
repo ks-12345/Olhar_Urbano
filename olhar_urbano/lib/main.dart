@@ -12,6 +12,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 
 import 'firebase_options.dart';
+import 'services/auth_service.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/map/map_page.dart';
 import 'screens/profile/profile_page.dart';
@@ -26,7 +27,7 @@ Future<void> main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
-    runApp(const OlharUrbanoApp());
+    runApp(OlharUrbanoApp());
   } catch (e) {
     runApp(FirebaseErrorApp(error: e.toString()));
   }
@@ -42,7 +43,15 @@ const String geoapifyApiKey = '';
 
 // APLICATIVO PRINCIPAL
 class OlharUrbanoApp extends StatelessWidget {
-  const OlharUrbanoApp({super.key});
+  OlharUrbanoApp({
+    super.key,
+    FirebaseAuth? firebaseAuth,
+    FirebaseFirestore? firestore,
+  })  : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+        _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseAuth _firebaseAuth;
+  final FirebaseFirestore _firestore;
 
   @override
   Widget build(BuildContext context) {
@@ -66,14 +75,24 @@ class OlharUrbanoApp extends StatelessWidget {
           centerTitle: false,
         ),
       ),
-      home: const MainNavigation(),
+      home: MainNavigation(
+        firebaseAuth: _firebaseAuth,
+        firestore: _firestore,
+      ),
     );
   }
 }
 
 // NAVEGAÇÃO PRINCIPAL
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+  const MainNavigation({
+    super.key,
+    required this.firebaseAuth,
+    required this.firestore,
+  });
+
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -84,13 +103,18 @@ class _MainNavigationState extends State<MainNavigation> {
 
   // CONTROLA A NAVEGAÇÃO E A AUTENTICAÇÃO
   Future<void> changePage(int index) async {
-    // Conteúdo do Firestore exige autenticação pelas regras versionadas.
-    if (index != 0 &&
-        FirebaseAuth.instance.currentUser == null) {
+    // Apenas ações pessoais exigem autenticação. Mapa e obras são públicos.
+    if ((index == 2 || index == 4) &&
+        widget.firebaseAuth.currentUser == null) {
       final resultado = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (context) => const AuthScreen(),
+          builder: (context) => AuthScreen(
+            authService: AuthService(
+              firebaseAuth: widget.firebaseAuth,
+              firestore: widget.firestore,
+            ),
+          ),
         ),
       );
 
@@ -106,14 +130,21 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(onNavigate: changePage),
-      const MapPage(),
-      const ReportPage(),
-      const WorksPage(),
-      ProfilePage(onLogout: () {
-        setState(() {
-          selectedIndex = 0;
-        });
-      }),
+      MapPage(firestore: widget.firestore),
+      ReportPage(
+        firebaseAuth: widget.firebaseAuth,
+        firestore: widget.firestore,
+      ),
+      WorksPage(firestore: widget.firestore),
+      ProfilePage(
+        firebaseAuth: widget.firebaseAuth,
+        firestore: widget.firestore,
+        onLogout: () {
+          setState(() {
+            selectedIndex = 0;
+          });
+        },
+      ),
     ];
 
     return Scaffold(
@@ -577,7 +608,15 @@ class _Sugestao {
 
 // REGISTRAR OCORRÊNCIA
 class ReportPage extends StatefulWidget {
-  const ReportPage({super.key});
+  ReportPage({
+    super.key,
+    FirebaseAuth? firebaseAuth,
+    FirebaseFirestore? firestore,
+  })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+        firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
 
   @override
   State<ReportPage> createState() => _ReportPageState();
@@ -1018,14 +1057,14 @@ class _ReportPageState extends State<ReportPage> {
     setState(() => _salvando = true);
 
     try {
-      final usuario = FirebaseAuth.instance.currentUser;
+      final usuario = widget.firebaseAuth.currentUser;
       if (usuario == null) {
         throw Exception('Faça login para registrar uma ocorrência.');
       }
 
       await _buscarCoordenadasDoEndereco();
 
-      await FirebaseFirestore.instance.collection('occurrences').add({
+      await widget.firestore.collection('occurrences').add({
         'categoryId': _categoria,
         'descricao': _descricaoController.text.trim(),
         'lat': _latitude,
@@ -1033,6 +1072,7 @@ class _ReportPageState extends State<ReportPage> {
         'bairro': _bairroController.text.trim(),
         'userId': usuario.uid,
         'status': 'registrada',
+        'visivel': true,
         'criadoEm': FieldValue.serverTimestamp(),
         'atualizadoEm': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 15));

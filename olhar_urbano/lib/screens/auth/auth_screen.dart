@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  AuthScreen({super.key, AuthService? authService})
+      : authService = authService ?? AuthService();
+
+  final AuthService authService;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final AuthService _authService = AuthService();
+  late final AuthService _authService = widget.authService;
   final _formKey = GlobalKey<FormState>();
 
   final _nomeController = TextEditingController();
