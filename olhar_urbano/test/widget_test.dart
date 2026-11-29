@@ -129,7 +129,7 @@ void main() {
     expect(find.text('Ocorrência registrada com sucesso!'), findsOneWidget);
   });
 
-  testWidgets('formulário informa quando categoria não foi selecionada', (
+  testWidgets('formulário informa quando os campos obrigatórios são inválidos', (
     WidgetTester tester,
   ) async {
     final firestore = FakeFirebaseFirestore();
@@ -152,6 +152,18 @@ void main() {
       ),
     );
 
+    final dropdowns = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(dropdowns.at(0));
+    await tester.tap(dropdowns.at(0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Infraestrutura').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(dropdowns.at(1));
+    await tester.tap(dropdowns.at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Médio').last);
+    await tester.pumpAndSettle();
+
     final submitButton = find.descendant(
       of: find.byType(ElevatedButton),
       matching: find.text('Registrar ocorrência'),
@@ -160,7 +172,10 @@ void main() {
     await tester.tap(submitButton);
     await tester.pump();
 
-    expect(find.text('Selecione uma categoria.'), findsOneWidget);
+    expect(
+      find.text('Revise os campos destacados antes de registrar.'),
+      findsOneWidget,
+    );
     expect((await firestore.collection('occurrences').get()).docs, isEmpty);
   });
 }
