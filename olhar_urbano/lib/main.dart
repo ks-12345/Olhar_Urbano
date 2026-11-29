@@ -84,8 +84,8 @@ class _MainNavigationState extends State<MainNavigation> {
 
   // CONTROLA A NAVEGAÇÃO E A AUTENTICAÇÃO
   Future<void> changePage(int index) async {
-    // Registrar e Perfil precisam de autenticação.
-    if ((index == 2 || index == 4) &&
+    // Conteúdo do Firestore exige autenticação pelas regras versionadas.
+    if (index != 0 &&
         FirebaseAuth.instance.currentUser == null) {
       final resultado = await Navigator.push<bool>(
         context,
