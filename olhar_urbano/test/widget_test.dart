@@ -58,6 +58,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final firestore = FakeFirebaseFirestore();
+    var reverseGeocodeCalled = false;
     final firebaseAuth = MockFirebaseAuth(
       signedIn: true,
       mockUser: MockUser(uid: 'citizen-test'),
@@ -70,6 +71,12 @@ void main() {
             firestore: firestore,
             occurrenceService: OccurrenceService(firestore: firestore),
             addressGeocoder: (_) async => const GeoPoint(-22.5643, -47.4017),
+            neighborhoodGeocoder: (lat, lng) async {
+              reverseGeocodeCalled = true;
+              expect(lat, -22.5643);
+              expect(lng, -47.4017);
+              return 'Centro';
+            },
             cloudinaryService: CloudinaryService(
               cloudName: '',
               uploadPreset: '',
@@ -99,7 +106,6 @@ void main() {
       'Buraco dificulta a passagem de pedestres.',
     );
     await tester.enterText(textFields.at(1), 'Rua Central, 100');
-    await tester.enterText(textFields.at(2), 'Centro');
 
     final submitButton = find.descendant(
       of: find.byType(ElevatedButton),
@@ -111,6 +117,7 @@ void main() {
 
     final occurrences = await firestore.collection('occurrences').get();
     expect(occurrences.docs, hasLength(1));
+    expect(reverseGeocodeCalled, isTrue);
     final occurrence = occurrences.docs.single.data();
     expect(occurrence['userId'], 'citizen-test');
     expect(occurrence['categoryId'], 'infraestrutura');
@@ -129,53 +136,54 @@ void main() {
     expect(find.text('Ocorrência registrada com sucesso!'), findsOneWidget);
   });
 
-  testWidgets('formulário informa quando os campos obrigatórios são inválidos', (
-    WidgetTester tester,
-  ) async {
-    final firestore = FakeFirebaseFirestore();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ReportPage(
-            firebaseAuth: MockFirebaseAuth(
-              signedIn: true,
-              mockUser: MockUser(uid: 'citizen-test'),
-            ),
-            firestore: firestore,
-            occurrenceService: OccurrenceService(firestore: firestore),
-            cloudinaryService: CloudinaryService(
-              cloudName: '',
-              uploadPreset: '',
+  testWidgets(
+    'formulário informa quando os campos obrigatórios são inválidos',
+    (WidgetTester tester) async {
+      final firestore = FakeFirebaseFirestore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReportPage(
+              firebaseAuth: MockFirebaseAuth(
+                signedIn: true,
+                mockUser: MockUser(uid: 'citizen-test'),
+              ),
+              firestore: firestore,
+              occurrenceService: OccurrenceService(firestore: firestore),
+              cloudinaryService: CloudinaryService(
+                cloudName: '',
+                uploadPreset: '',
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final dropdowns = find.byType(DropdownButtonFormField<String>);
-    await tester.ensureVisible(dropdowns.at(0));
-    await tester.tap(dropdowns.at(0));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Infraestrutura').last);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(dropdowns.at(1));
-    await tester.tap(dropdowns.at(1));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Médio').last);
-    await tester.pumpAndSettle();
+      final dropdowns = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(dropdowns.at(0));
+      await tester.tap(dropdowns.at(0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Infraestrutura').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(dropdowns.at(1));
+      await tester.tap(dropdowns.at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Médio').last);
+      await tester.pumpAndSettle();
 
-    final submitButton = find.descendant(
-      of: find.byType(ElevatedButton),
-      matching: find.text('Registrar ocorrência'),
-    );
-    await tester.ensureVisible(submitButton);
-    await tester.tap(submitButton);
-    await tester.pump();
+      final submitButton = find.descendant(
+        of: find.byType(ElevatedButton),
+        matching: find.text('Registrar ocorrência'),
+      );
+      await tester.ensureVisible(submitButton);
+      await tester.tap(submitButton);
+      await tester.pump();
 
-    expect(
-      find.text('Revise os campos destacados antes de registrar.'),
-      findsOneWidget,
-    );
-    expect((await firestore.collection('occurrences').get()).docs, isEmpty);
-  });
+      expect(
+        find.text('Revise os campos destacados antes de registrar.'),
+        findsOneWidget,
+      );
+      expect((await firestore.collection('occurrences').get()).docs, isEmpty);
+    },
+  );
 }

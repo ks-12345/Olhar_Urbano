@@ -589,6 +589,7 @@ class ReportPage extends StatefulWidget {
     CloudinaryService? cloudinaryService,
     OccurrenceService? occurrenceService,
     this.addressGeocoder,
+    this.neighborhoodGeocoder,
   }) : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
        firestore = firestore ?? FirebaseFirestore.instance,
        cloudinaryService = cloudinaryService ?? CloudinaryService(),
@@ -603,6 +604,8 @@ class ReportPage extends StatefulWidget {
   final CloudinaryService cloudinaryService;
   final OccurrenceService occurrenceService;
   final Future<GeoPoint> Function(String address)? addressGeocoder;
+  final Future<String?> Function(double lat, double lng)?
+      neighborhoodGeocoder;
 
   @override
   State<ReportPage> createState() => _ReportPageState();
@@ -925,6 +928,7 @@ class _ReportPageState extends State<ReportPage> {
         _sessionToken = _novoSessionToken();
       }
     }
+    await _preencherBairroAutomaticamente();
   }
 
   Future<void> _usarGPS() async {
@@ -990,6 +994,7 @@ class _ReportPageState extends State<ReportPage> {
         _longitude = posicao.longitude;
         _enderecoController.text = endereco;
       });
+      await _preencherBairroAutomaticamente();
 
       _mostrarMensagem('Localização obtida pelo GPS.');
     } catch (e) {
@@ -1055,6 +1060,57 @@ class _ReportPageState extends State<ReportPage> {
     _longitude = resultados.first.longitude;
   }
 
+  Future<String?> _buscarBairro(double lat, double lng) async {
+    final injectedGeocoder = widget.neighborhoodGeocoder;
+    if (injectedGeocoder != null) {
+      return injectedGeocoder(lat, lng);
+    }
+
+    final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+      'format': 'jsonv2',
+      'lat': '$lat',
+      'lon': '$lng',
+      'zoom': '18',
+      'addressdetails': '1',
+    });
+    final response = await http.get(uri).timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw Exception('Falha ao identificar o bairro (${response.statusCode}).');
+    }
+
+    final result = jsonDecode(response.body);
+    if (result is! Map<String, dynamic>) return null;
+    final address = result['address'];
+    if (address is! Map<String, dynamic>) return null;
+    for (final key in const ['suburb', 'neighbourhood', 'city_district']) {
+      final value = address[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return null;
+  }
+
+  Future<void> _preencherBairroAutomaticamente() async {
+    if (_bairroController.text.trim().isNotEmpty ||
+        _latitude == null ||
+        _longitude == null) {
+      return;
+    }
+
+    try {
+      final bairro = await _buscarBairro(_latitude!, _longitude!);
+      if (!mounted ||
+          _bairroController.text.trim().isNotEmpty ||
+          bairro == null ||
+          bairro.trim().isEmpty) {
+        return;
+      }
+      _bairroController.text = bairro.trim();
+      setState(() {});
+    } catch (error, stackTrace) {
+      debugPrint('Falha ao identificar bairro por coordenadas: $error\n$stackTrace');
+    }
+  }
+
   Future<void> _registrarOcorrencia() async {
     if (_categoria == null) {
       _registrarFalha('Selecione uma categoria.');
@@ -1090,6 +1146,13 @@ class _ReportPageState extends State<ReportPage> {
         throw Exception(
           'Não foi possível obter as coordenadas. Escolha uma sugestão '
           'de endereço ou use o GPS.',
+        );
+      }
+      await _preencherBairroAutomaticamente();
+      if (_bairroController.text.trim().isEmpty) {
+        throw StateError(
+          'Não foi possível identificar o bairro automaticamente. '
+          'Informe o bairro manualmente.',
         );
       }
 
@@ -1397,7 +1460,9 @@ class _ReportPageState extends State<ReportPage> {
                 ),
                 validator: (valor) {
                   final bairro = valor?.trim() ?? '';
-                  if (bairro.length < 2) return 'Informe um bairro válido.';
+                  if (bairro.isNotEmpty && bairro.length < 2) {
+                    return 'Informe um bairro válido.';
+                  }
                   if (bairro.length > 120) {
                     return 'O bairro deve ter no máximo 120 caracteres.';
                   }
