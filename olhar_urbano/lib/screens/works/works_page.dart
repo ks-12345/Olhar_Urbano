@@ -7,15 +7,20 @@ import '../../utils/helpers.dart';
 
 // OBRAS PÚBLICAS (coleção "obras" do Firestore)
 class WorksPage extends StatefulWidget {
-  const WorksPage({super.key});
+  WorksPage({
+    super.key,
+    FirebaseFirestore? firestore,
+  }) : firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore firestore;
 
   @override
   State<WorksPage> createState() => _WorksPageState();
 }
 
 class _WorksPageState extends State<WorksPage> {
-  final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
-      FirebaseFirestore.instance.collection('works').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
+      widget.firestore.collection('works').snapshots();
 
   String _filtro = 'todas';
 

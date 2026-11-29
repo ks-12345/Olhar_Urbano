@@ -14,6 +14,7 @@ class Occurrence {
   final double lng;
   final String bairro;
   final String status;
+  final bool visivel;
   final DateTime? previsaoResolucao;
   final DateTime? criadoEm;
   final DateTime? atualizadoEm;
@@ -28,6 +29,7 @@ class Occurrence {
     required this.lng,
     required this.bairro,
     required this.status,
+    required this.visivel,
     required this.previsaoResolucao,
     required this.criadoEm,
     required this.atualizadoEm,
@@ -48,6 +50,7 @@ class Occurrence {
       lng: lerDouble(data['lng']) ?? 0,
       bairro: (data['bairro'] as String?) ?? '',
       status: (data['status'] as String?) ?? 'registrada',
+      visivel: (data['visivel'] as bool?) ?? true,
       previsaoResolucao: lerData(data['previsaoResolucao']),
       criadoEm: lerData(data['criadoEm']),
       atualizadoEm: lerData(data['atualizadoEm']),

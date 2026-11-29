@@ -10,7 +10,12 @@ import '../../utils/helpers.dart';
 
 // MAPA URBANO (OpenStreetMap, sem chave de API)
 class MapPage extends StatefulWidget {
-  const MapPage({super.key});
+  MapPage({
+    super.key,
+    FirebaseFirestore? firestore,
+  }) : firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore firestore;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -22,10 +27,13 @@ class _MapPageState extends State<MapPage> {
 
   final MapController _mapController = MapController();
 
-  final Stream<QuerySnapshot<Map<String, dynamic>>> _ocorrenciasStream =
-      FirebaseFirestore.instance.collection('occurrences').snapshots();
-  final Stream<QuerySnapshot<Map<String, dynamic>>> _obrasStream =
-      FirebaseFirestore.instance.collection('works').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _ocorrenciasStream =
+      widget.firestore
+          .collection('occurrences')
+          .where('visivel', isEqualTo: true)
+          .snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _obrasStream =
+      widget.firestore.collection('works').snapshots();
 
   bool _mostrarOcorrencias = true;
   bool _mostrarObras = true;

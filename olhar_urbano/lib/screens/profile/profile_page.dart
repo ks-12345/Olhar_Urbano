@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/occurrence_model.dart';
+import '../../services/auth_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
 import '../auth/auth_screen.dart';
@@ -10,21 +11,29 @@ import '../auth/auth_screen.dart';
 // PERFIL (atualiza sozinho quando o usuário entra ou sai)
 class ProfilePage extends StatelessWidget {
   final VoidCallback onLogout;
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
 
-  const ProfilePage({
+  ProfilePage({
     super.key,
     required this.onLogout,
-  });
+    FirebaseAuth? firebaseAuth,
+    FirebaseFirestore? firestore,
+  })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+        firestore = firestore ?? FirebaseFirestore.instance;
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
+      stream: firebaseAuth.authStateChanges(),
       builder: (context, snapshot) {
         final usuario = snapshot.data;
 
         if (usuario == null) {
-          return const _PerfilDeslogado();
+          return _PerfilDeslogado(
+            firebaseAuth: firebaseAuth,
+            firestore: firestore,
+          );
         }
 
         // key: recria o estado se trocar de usuário
@@ -32,6 +41,8 @@ class ProfilePage extends StatelessWidget {
           key: ValueKey(usuario.uid),
           usuario: usuario,
           onLogout: onLogout,
+          firebaseAuth: firebaseAuth,
+          firestore: firestore,
         );
       },
     );
@@ -39,7 +50,13 @@ class ProfilePage extends StatelessWidget {
 }
 
 class _PerfilDeslogado extends StatelessWidget {
-  const _PerfilDeslogado();
+  const _PerfilDeslogado({
+    required this.firebaseAuth,
+    required this.firestore,
+  });
+
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +89,14 @@ class _PerfilDeslogado extends StatelessWidget {
               ElevatedButton.icon(
                 onPressed: () => Navigator.push<bool>(
                   context,
-                  MaterialPageRoute(builder: (_) => const AuthScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => AuthScreen(
+                      authService: AuthService(
+                        firebaseAuth: firebaseAuth,
+                        firestore: firestore,
+                      ),
+                    ),
+                  ),
                 ),
                 icon: const Icon(Icons.login),
                 label: const Text('Entrar ou criar conta'),
@@ -96,11 +120,15 @@ class _PerfilDeslogado extends StatelessWidget {
 class _PerfilLogado extends StatefulWidget {
   final User usuario;
   final VoidCallback onLogout;
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
 
   const _PerfilLogado({
     super.key,
     required this.usuario,
     required this.onLogout,
+    required this.firebaseAuth,
+    required this.firestore,
   });
 
   @override
@@ -109,14 +137,14 @@ class _PerfilLogado extends StatefulWidget {
 
 class _PerfilLogadoState extends State<_PerfilLogado> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
-      FirebaseFirestore.instance
+      widget.firestore
           .collection('occurrences')
           .where('userId', isEqualTo: widget.usuario.uid)
           .orderBy('criadoEm', descending: true)
           .snapshots();
 
   Future<void> _sair() async {
-    await FirebaseAuth.instance.signOut();
+    await widget.firebaseAuth.signOut();
     widget.onLogout();
   }
 
