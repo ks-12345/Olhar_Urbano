@@ -47,11 +47,11 @@ service cloud.firestore {
     function validOccurrence(data) {
       return data.keys().hasAll([
           'userId', 'categoryId', 'descricao', 'lat', 'lng', 'bairro',
-          'status', 'criadoEm', 'atualizadoEm'
+          'status', 'visivel', 'criadoEm', 'atualizadoEm'
         ])
         && data.keys().hasOnly([
           'userId', 'categoryId', 'descricao', 'photoUrl', 'lat', 'lng',
-          'bairro', 'status', 'previsaoResolucao', 'criadoEm', 'atualizadoEm'
+          'bairro', 'status', 'visivel', 'previsaoResolucao', 'criadoEm', 'atualizadoEm'
         ])
         && data.userId is string
         && data.categoryId is string && data.categoryId.size() > 0
@@ -61,6 +61,7 @@ service cloud.firestore {
         && data.lng is number && data.lng >= -180 && data.lng <= 180
         && data.bairro is string && data.bairro.size() >= 2 && data.bairro.size() <= 120
         && isValidOccurrenceStatus(data.status)
+        && data.visivel is bool
         && data.criadoEm is timestamp && data.atualizadoEm is timestamp
         && (!('photoUrl' in data) || data.photoUrl is string)
         && (!('previsaoResolucao' in data) || data.previsaoResolucao is timestamp);
@@ -101,20 +102,23 @@ service cloud.firestore {
     }
 
     match /categories/{id} {
-      allow read: if signedIn();
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     match /statuses/{id} {
-      allow read: if signedIn();
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     match /occurrences/{id} {
-      allow read: if signedIn();
+      allow read: if resource.data.visivel == true
+        || (signedIn() && resource.data.userId == request.auth.uid)
+        || isManager();
       allow create: if signedIn() && validOccurrence(request.resource.data)
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'registrada'
+        && request.resource.data.visivel == true
         && !('previsaoResolucao' in request.resource.data);
       allow update: if validOccurrence(request.resource.data) && (
         (signedIn() && resource.data.userId == request.auth.uid
@@ -124,13 +128,14 @@ service cloud.firestore {
             .hasOnly(['descricao', 'photoUrl', 'atualizadoEm']))
         || (isManager()
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'previsaoResolucao', 'atualizadoEm']))
+            .hasOnly(['status', 'visivel', 'previsaoResolucao', 'atualizadoEm']))
       );
       allow delete: if isAdmin();
     }
 
     match /supports/{supportId} {
-      allow read: if signedIn();
+      allow read: if signedIn()
+        && (resource.data.userId == request.auth.uid || isManager());
       allow create: if signedIn()
         && request.resource.data.keys().hasAll(['occurrenceId', 'userId', 'criadoEm'])
         && request.resource.data.keys().hasOnly(['occurrenceId', 'userId', 'criadoEm'])
@@ -139,11 +144,12 @@ service cloud.firestore {
         && request.resource.data.criadoEm is timestamp
         && supportId == request.resource.data.occurrenceId + '_' + request.auth.uid
         && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId));
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
 
     match /works/{id} {
-      allow read: if signedIn();
+      allow read: if true;
       allow create: if isManager() && validWork(request.resource.data)
         && request.resource.data.criadoPor == request.auth.uid;
       allow update: if isManager() && validWork(request.resource.data)
@@ -153,13 +159,14 @@ service cloud.firestore {
     }
 
     match /road_blocks/{id} {
-      allow read: if signedIn();
+      allow read: if true;
       allow create, update: if isManager();
       allow delete: if isAdmin();
     }
 
     match /notifications/{id} {
-      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow read: if signedIn()
+        && (resource.data.userId == request.auth.uid || isManager());
       allow create: if isManager()
         && request.resource.data.keys().hasAll(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
         && request.resource.data.keys().hasOnly(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
