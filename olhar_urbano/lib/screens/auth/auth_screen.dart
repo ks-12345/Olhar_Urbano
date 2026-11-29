@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
+import '../../widgets/privacy_notice.dart';
 
 class AuthScreen extends StatefulWidget {
   AuthScreen({super.key, AuthService? authService})
@@ -319,6 +320,14 @@ class _AuthScreenState extends State<AuthScreen> {
                           return null;
                         },
                       ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => showPrivacyNotice(context),
+                          icon: const Icon(Icons.privacy_tip_outlined),
+                          label: const Text('Uso e privacidade'),
+                        ),
+                      ),
                     ],
 
                     // ESQUECI A SENHA
@@ -369,8 +378,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 20),
 
                     // ALTERNAR LOGIN/CADASTRO
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           _modoCadastro
