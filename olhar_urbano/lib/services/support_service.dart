@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/firestore_collections.dart';
 
 class SupportService {
   SupportService({required FirebaseFirestore firestore})
@@ -11,9 +12,10 @@ class SupportService {
     required String userId,
   }) async {
     final occurrenceRef =
-        _firestore.collection('occurrences').doc(occurrenceId);
+        _firestore.collection(FirestoreCollections.occurrences).doc(occurrenceId);
     final supportRef =
-        _firestore.collection('supports').doc('${occurrenceId}_$userId');
+        _firestore.collection(FirestoreCollections.supports)
+            .doc('${occurrenceId}_$userId');
 
     await _firestore.runTransaction((transaction) async {
       final occurrence = await transaction.get(occurrenceRef);

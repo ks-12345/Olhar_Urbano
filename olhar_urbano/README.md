@@ -13,3 +13,24 @@ MVP Flutter/Firebase para relatos urbanos e consulta pública de mapa e obras.
 Os documentos de projeto ficam em `doc/`, inclusive o plano, as decisões e o handoff de continuidade.
 
 O envio de foto usa `image_picker` e `flutter_image_compress`; a transferência unsigned usa a dependência `http` já empregada pelo app.
+
+## Contrato de coleções Firestore
+
+Os nomes oficiais ficam centralizados em `lib/utils/firestore_collections.dart`.
+Regras e testes do Emulator usam os mesmos nomes.
+
+| Coleção | Campos principais |
+| --- | --- |
+| `users` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` |
+| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?` |
+| `works` | `titulo`, `descricao`, `endereco?`, `lat`, `lng`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
+| `categories` | `nome`, `icone`, `cor`, `ativa` |
+| `statuses` | `nome`, `cor`, `ordem` |
+| `supports` | `occurrenceId`, `userId`, `criadoEm` |
+| `road_blocks` | `titulo`, `descricao`, `lat?`, `lng?`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
+| `notifications` | `userId`, `occurrenceId`, `mensagem`, `lida`, `criadoEm` |
+| `audit_logs` | `actorId`, `action`, `targetCollection`, `targetId`, `criadoEm` |
+| `reports` | `occurrenceId`, `reporterId`, `motivo`, `status`, `criadoEm` |
+
+O documento [DECISIONS.md](doc/DECISIONS.md) registra o contrato completo e
+decisões relativas à evolução dos campos.

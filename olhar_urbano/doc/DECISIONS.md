@@ -106,3 +106,24 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Divergência:** a documentação exige privacidade nas telas públicas, mas não define um fluxo de criação anônima.
 - **Decisão:** todos os relatos continuam vinculados ao usuário autenticado. O app não exibe nome, e-mail ou UID em telas públicas e não adiciona modo anônimo.
 - **Motivo:** mantém a rastreabilidade privada e não inventa uma política de anonimização que ainda está “A definir”.
+
+## D-016 — Nomes oficiais de coleções centralizados
+
+- **Data:** 29/11/2026
+- **Divergência:** telas e serviços repetiam literais de nomes de coleções, facilitando divergência entre o app e as regras.
+- **Decisão:** nomes de coleções usados pelo app e pelo painel ficam em `lib/utils/firestore_collections.dart`; regras e testes do Emulator confirmam os mesmos identificadores. As coleções oficiais desta etapa são:
+
+| Coleção | Campos principais |
+| --- | --- |
+| `users` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` |
+| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?` |
+| `works` | `titulo`, `descricao`, `endereco?`, `lat`, `lng`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
+| `categories` | `nome`, `icone`, `cor`, `ativa` |
+| `statuses` | `nome`, `cor`, `ordem` |
+| `supports` | `occurrenceId`, `userId`, `criadoEm` |
+| `road_blocks` | `titulo`, `descricao`, `lat?`, `lng?`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
+| `notifications` | `userId`, `occurrenceId`, `mensagem`, `lida`, `criadoEm` |
+| `audit_logs` | `actorId`, `action`, `targetCollection`, `targetId`, `criadoEm`; campos de contexto antes/depois definidos na tarefa 15 |
+| `reports` | `occurrenceId`, `reporterId`, `motivo`, `status`, `criadoEm` |
+
+- **Motivo:** uma fonte compartilhada no código reduz erros tipográficos. O teste Flutter impede literais de coleção em `lib/` e compara os nomes já estabelecidos com regras e testes do Emulator.

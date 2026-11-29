@@ -13,6 +13,7 @@ import '../../services/support_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
 import '../../utils/occurrence_filters.dart';
+import '../../utils/firestore_collections.dart';
 
 // MAPA URBANO (OpenStreetMap, sem chave de API)
 class MapPage extends StatefulWidget {
@@ -38,15 +39,15 @@ class _MapPageState extends State<MapPage> {
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _ocorrenciasStream =
       widget.firestore
-          .collection('occurrences')
+          .collection(FirestoreCollections.occurrences)
           .where('visivel', isEqualTo: true)
           .orderBy('criadoEm', descending: true)
           .limit(500)
           .snapshots();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _obrasStream =
-      widget.firestore.collection('works').snapshots();
+      widget.firestore.collection(FirestoreCollections.works).snapshots();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _roadBlocksStream =
-      widget.firestore.collection('road_blocks').snapshots();
+      widget.firestore.collection(FirestoreCollections.roadBlocks).snapshots();
 
   bool _mostrarOcorrencias = true;
   bool _mostrarObras = true;
@@ -778,7 +779,7 @@ class _BotaoApoiarState extends State<_BotaoApoiar> {
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: widget.firestore
-          .collection('supports')
+          .collection(FirestoreCollections.supports)
           .doc('${widget.occurrenceId}_$userId')
           .snapshots(),
       builder: (context, snapshot) {
