@@ -1,20 +1,29 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/occurrence_model.dart';
+import '../../models/road_block_model.dart';
 import '../../models/work_model.dart';
+import '../../screens/auth/auth_screen.dart';
+import '../../services/auth_service.dart';
+import '../../services/support_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
+import '../../utils/occurrence_filters.dart';
 
 // MAPA URBANO (OpenStreetMap, sem chave de API)
 class MapPage extends StatefulWidget {
   MapPage({
     super.key,
+    FirebaseAuth? firebaseAuth,
     FirebaseFirestore? firestore,
-  }) : firestore = firestore ?? FirebaseFirestore.instance;
+  })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+        firestore = firestore ?? FirebaseFirestore.instance;
 
+  final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
 
   @override
@@ -31,24 +40,54 @@ class _MapPageState extends State<MapPage> {
       widget.firestore
           .collection('occurrences')
           .where('visivel', isEqualTo: true)
+          .orderBy('criadoEm', descending: true)
+          .limit(500)
           .snapshots();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _obrasStream =
       widget.firestore.collection('works').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _roadBlocksStream =
+      widget.firestore.collection('road_blocks').snapshots();
 
   bool _mostrarOcorrencias = true;
   bool _mostrarObras = true;
+  bool _mostrarInterdicoes = true;
+  bool _expandirFiltros = false;
+  String? _filtroCategoria;
+  String? _filtroStatus;
+  PeriodFilter _filtroPeriodo = PeriodFilter.all;
+  final TextEditingController _bairroFiltroController = TextEditingController();
 
   List<Occurrence> _ocorrencias = [];
   List<Work> _obras = [];
+  List<RoadBlock> _interdicoes = [];
+
+  OccurrenceFilters get _filtros => OccurrenceFilters(
+        categoryId: _filtroCategoria,
+        status: _filtroStatus,
+        bairro: _bairroFiltroController.text,
+        period: _filtroPeriodo,
+      );
+
+  List<Occurrence> get _ocorrenciasFiltradas =>
+      _filtros.apply(_ocorrencias);
 
   List<LatLng> get _pontos => [
         if (_mostrarOcorrencias)
-          for (final o in _ocorrencias.where((o) => o.temLocalizacao))
+          for (final o in _ocorrenciasFiltradas.where((o) => o.temLocalizacao))
             LatLng(o.lat, o.lng),
         if (_mostrarObras)
           for (final w in _obras.where((w) => w.temLocalizacao))
             LatLng(w.lat, w.lng),
+        if (_mostrarInterdicoes)
+          for (final r in _interdicoes.where((r) => r.temLocalizacao))
+            LatLng(r.lat!, r.lng!),
       ];
+
+  @override
+  void dispose() {
+    _bairroFiltroController.dispose();
+    super.dispose();
+  }
 
   void _centralizar() {
     final pontos = _pontos;
@@ -96,12 +135,19 @@ class _MapPageState extends State<MapPage> {
 
   void _detalhesOcorrencia(Occurrence o) {
     _abrirDetalhes(
-      icone: iconeCategoria(o.categoryId),
+      icone: o.isPositive
+          ? Icons.thumb_up_alt_outlined
+          : iconeCategoria(o.categoryId),
       titulo: o.categoryName,
       status: o.status,
       endereco: o.bairro,
       descricao: o.descricao,
       rodape: 'Registrada em ${formatarData(o.criadoEm)}',
+      photoUrl: o.photoUrl,
+      impacto: o.impacto,
+      apoiosCount: o.apoiosCount,
+      occurrenceId: o.id,
+      isPositive: o.isPositive,
     );
   }
 
@@ -118,6 +164,21 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
+  void _detalhesInterdicao(RoadBlock block) {
+    final periodo = [
+      if (block.inicio != null) 'Início: ${formatarData(block.inicio)}',
+      if (block.fim != null) 'Fim: ${formatarData(block.fim)}',
+    ].join(' · ');
+    _abrirDetalhes(
+      icone: Icons.block,
+      titulo: block.titulo,
+      status: block.status,
+      endereco: '',
+      descricao: block.descricao,
+      rodape: periodo.isEmpty ? null : periodo,
+    );
+  }
+
   void _abrirDetalhes({
     required IconData icone,
     required String titulo,
@@ -125,6 +186,11 @@ class _MapPageState extends State<MapPage> {
     required String endereco,
     required String descricao,
     String? rodape,
+    String? photoUrl,
+    String? impacto,
+    int? apoiosCount,
+    String? occurrenceId,
+    bool isPositive = false,
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -133,12 +199,14 @@ class _MapPageState extends State<MapPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Row(
               children: [
                 Icon(icone, color: AppColors.primary, size: 26),
@@ -180,6 +248,69 @@ class _MapPageState extends State<MapPage> {
                 style: const TextStyle(color: AppColors.text, height: 1.4),
               ),
             ],
+            if (isPositive) ...[
+              const SizedBox(height: 12),
+              const Chip(
+                avatar: Icon(Icons.thumb_up_alt_outlined, size: 18),
+                label: Text('Ponto positivo'),
+              ),
+            ],
+            if (impacto != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Impacto percebido: ${_rotuloImpacto(impacto)}',
+                style: const TextStyle(color: AppColors.text),
+              ),
+            ],
+            if (photoUrl != null) ...[
+              const SizedBox(height: 14),
+              Semantics(
+                label: isPositive
+                    ? 'Foto do ponto positivo'
+                    : 'Foto da ocorrência',
+                image: true,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    photoUrl,
+                    width: double.infinity,
+                    height: 210,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return const SizedBox(
+                        height: 210,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox(
+                      height: 100,
+                      child: Center(
+                        child: Text('Não foi possível carregar a foto.'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (occurrenceId != null && apoiosCount != null) ...[
+              const SizedBox(height: 16),
+              _BotaoApoiar(
+                occurrenceId: occurrenceId,
+                apoiosCount: apoiosCount,
+                firebaseAuth: widget.firebaseAuth,
+                firestore: widget.firestore,
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Relatos e apoios da comunidade não equivalem a uma '
+                  'verificação oficial.',
+                  style: TextStyle(fontSize: 12, color: AppColors.text),
+                ),
+              ),
+            ],
             if (rodape != null) ...[
               const SizedBox(height: 14),
               Text(
@@ -187,7 +318,212 @@ class _MapPageState extends State<MapPage> {
                 style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ],
-          ],
+              ],
+            ),
+          ),
+      ),
+    );
+  }
+
+  String _filtrosAtivosLabel() {
+    final active = <String>[
+      if (_filtroCategoria != null)
+        'Categoria: ${_categorias[_filtroCategoria] ?? _filtroCategoria}',
+      if (_filtroStatus != null) 'Status: ${_filtroStatus!.replaceAll('_', ' ')}',
+      if (_bairroFiltroController.text.trim().isNotEmpty)
+        'Bairro: ${_bairroFiltroController.text.trim()}',
+      if (_filtroPeriodo == PeriodFilter.last7Days) 'Últimos 7 dias',
+      if (_filtroPeriodo == PeriodFilter.last30Days) 'Últimos 30 dias',
+    ];
+    return active.join(' · ');
+  }
+
+  static const _categorias = {
+    'acessibilidade': 'Acessibilidade',
+    'infraestrutura': 'Infraestrutura',
+    'seguranca_risco': 'Segurança e risco',
+    'pontos_positivos': 'Pontos positivos',
+    'obras_interdicoes': 'Obras e interdições',
+  };
+
+  static const _status = {
+    'registrada': 'Registrada',
+    'em_analise': 'Em análise',
+    'em_andamento': 'Em andamento',
+    'resolvida': 'Resolvida',
+  };
+
+  Widget _filtroDropdown<T>({
+    required String label,
+    required T? value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return DropdownButtonFormField<T>(
+      initialValue: value,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        border: const OutlineInputBorder(),
+      ),
+      items: items,
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _filtrosCard(bool carregando) {
+    return Card(
+      color: Colors.white,
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 340),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.map_outlined, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _filtros.isActive
+                          ? 'Filtros ativos'
+                          : 'Ocorrências e obras',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (_filtros.isActive)
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _filtroCategoria = null;
+                          _filtroStatus = null;
+                          _filtroPeriodo = PeriodFilter.all;
+                          _bairroFiltroController.clear();
+                        });
+                      },
+                      child: const Text('Limpar filtros'),
+                    ),
+                  IconButton(
+                    tooltip: _expandirFiltros ? 'Ocultar filtros' : 'Filtrar',
+                    onPressed: () =>
+                        setState(() => _expandirFiltros = !_expandirFiltros),
+                    icon: Icon(
+                      _expandirFiltros
+                          ? Icons.expand_less
+                          : Icons.filter_list,
+                    ),
+                  ),
+                  if (carregando)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  FilterChip(
+                    label: Text('Ocorrências (${_ocorrenciasFiltradas.length})'),
+                    selected: _mostrarOcorrencias,
+                    onSelected: (value) =>
+                        setState(() => _mostrarOcorrencias = value),
+                  ),
+                  FilterChip(
+                    label: Text('Obras (${_obras.length})'),
+                    selected: _mostrarObras,
+                    onSelected: (value) =>
+                        setState(() => _mostrarObras = value),
+                  ),
+                  FilterChip(
+                    label: Text('Interdições (${_interdicoes.length})'),
+                    selected: _mostrarInterdicoes,
+                    onSelected: (value) =>
+                        setState(() => _mostrarInterdicoes = value),
+                  ),
+                ],
+              ),
+              if (_filtros.isActive)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    _filtrosAtivosLabel(),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              if (_expandirFiltros) ...[
+                const SizedBox(height: 8),
+                _filtroDropdown<String>(
+                  label: 'Categoria',
+                  value: _filtroCategoria,
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Todas')),
+                    for (final entry in _categorias.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _filtroCategoria = value),
+                ),
+                const SizedBox(height: 8),
+                _filtroDropdown<String>(
+                  label: 'Status',
+                  value: _filtroStatus,
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Todos')),
+                    for (final entry in _status.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _filtroStatus = value),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _bairroFiltroController,
+                  decoration: const InputDecoration(
+                    labelText: 'Bairro',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                _filtroDropdown<PeriodFilter>(
+                  label: 'Período',
+                  value: _filtroPeriodo,
+                  items: const [
+                    DropdownMenuItem(
+                      value: PeriodFilter.last7Days,
+                      child: Text('Últimos 7 dias'),
+                    ),
+                    DropdownMenuItem(
+                      value: PeriodFilter.last30Days,
+                      child: Text('Últimos 30 dias'),
+                    ),
+                    DropdownMenuItem(
+                      value: PeriodFilter.all,
+                      child: Text('Todo o período'),
+                    ),
+                  ],
+                  onChanged: (value) => setState(
+                    () => _filtroPeriodo = value ?? PeriodFilter.all,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -201,163 +537,259 @@ class _MapPageState extends State<MapPage> {
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _obrasStream,
           builder: (context, snapObras) {
-            _ocorrencias = (snapOcorrencias.data?.docs ?? [])
-                .map(Occurrence.fromDoc)
-                .toList();
-            _obras =
-                (snapObras.data?.docs ?? []).map(Work.fromDoc).toList();
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _roadBlocksStream,
+              builder: (context, snapRoadBlocks) {
+                _ocorrencias = (snapOcorrencias.data?.docs ?? [])
+                    .map(Occurrence.fromDoc)
+                    .toList();
+                _obras = (snapObras.data?.docs ?? []).map(Work.fromDoc).toList();
+                _interdicoes = (snapRoadBlocks.data?.docs ?? [])
+                    .map(RoadBlock.fromDoc)
+                    .toList();
+                final ocorrencias = _ocorrenciasFiltradas;
 
-            final marcadores = <Marker>[
-              if (_mostrarOcorrencias)
-                for (final o in _ocorrencias.where((o) => o.temLocalizacao))
-                  _marcador(
-                    ponto: LatLng(o.lat, o.lng),
-                    cor: grupoStatus(o.status) == 'resolvida'
-                        ? AppColors.primary
-                        : const Color(0xFFD9534F),
-                    icone: iconeCategoria(o.categoryId),
-                    aoTocar: () => _detalhesOcorrencia(o),
-                  ),
-              if (_mostrarObras)
-                for (final w in _obras.where((w) => w.temLocalizacao))
-                  _marcador(
-                    ponto: LatLng(w.lat, w.lng),
-                    cor: const Color(0xFFE08A1E),
-                    icone: Icons.construction,
-                    aoTocar: () => _detalhesObra(w),
-                  ),
-            ];
+                final marcadores = <Marker>[
+                  if (_mostrarOcorrencias)
+                    for (final o in ocorrencias.where((o) => o.temLocalizacao))
+                      _marcador(
+                        ponto: LatLng(o.lat, o.lng),
+                        cor: o.isPositive
+                            ? const Color(0xFF2E8B57)
+                            : grupoStatus(o.status) == 'resolvida'
+                                ? AppColors.primary
+                                : const Color(0xFFD9534F),
+                        icone: o.isPositive
+                            ? Icons.thumb_up_alt
+                            : iconeCategoria(o.categoryId),
+                        aoTocar: () => _detalhesOcorrencia(o),
+                      ),
+                  if (_mostrarObras)
+                    for (final w in _obras.where((w) => w.temLocalizacao))
+                      _marcador(
+                        ponto: LatLng(w.lat, w.lng),
+                        cor: const Color(0xFFE08A1E),
+                        icone: Icons.construction,
+                        aoTocar: () => _detalhesObra(w),
+                      ),
+                  if (_mostrarInterdicoes)
+                    for (final r in _interdicoes.where((r) => r.temLocalizacao))
+                      _marcador(
+                        ponto: LatLng(r.lat!, r.lng!),
+                        cor: const Color(0xFF6A4C93),
+                        icone: Icons.block,
+                        aoTocar: () => _detalhesInterdicao(r),
+                      ),
+                ];
 
-            final erro = snapOcorrencias.hasError || snapObras.hasError;
-            final carregando =
-                snapOcorrencias.connectionState == ConnectionState.waiting ||
-                    snapObras.connectionState == ConnectionState.waiting;
+                final erro = snapOcorrencias.hasError ||
+                    snapObras.hasError ||
+                    snapRoadBlocks.hasError;
+                final carregando =
+                    snapOcorrencias.connectionState == ConnectionState.waiting ||
+                        snapObras.connectionState == ConnectionState.waiting ||
+                        snapRoadBlocks.connectionState ==
+                            ConnectionState.waiting;
 
-            return Stack(
-              children: [
-                FlutterMap(
-                  mapController: _mapController,
-                  options: const MapOptions(
-                    initialCenter: _centroPadrao,
-                    initialZoom: 13,
-                    minZoom: 3,
-                    maxZoom: 19,
-                  ),
+                return Stack(
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.example.olhar_urbano',
-                    ),
-                    MarkerLayer(markers: marcadores),
-                    RichAttributionWidget(
-                      attributions: [
-                        TextSourceAttribution('OpenStreetMap contributors'),
+                    FlutterMap(
+                      mapController: _mapController,
+                      options: const MapOptions(
+                        initialCenter: _centroPadrao,
+                        initialZoom: 13,
+                        minZoom: 3,
+                        maxZoom: 19,
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.example.olhar_urbano',
+                        ),
+                        MarkerLayer(markers: marcadores),
+                        RichAttributionWidget(
+                          attributions: [
+                            TextSourceAttribution('OpenStreetMap contributors'),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-
-                // FILTROS
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Card(
-                        color: Colors.white,
-                        elevation: 3,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: SafeArea(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.map_outlined,
-                                  color: AppColors.primary),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    FilterChip(
-                                      label: Text(
-                                        'Ocorrências '
-                                        '(${_ocorrencias.where((o) => o.temLocalizacao).length})',
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                      selected: _mostrarOcorrencias,
-                                      onSelected: (v) => setState(
-                                          () => _mostrarOcorrencias = v),
-                                    ),
-                                    FilterChip(
-                                      label: Text(
-                                        'Obras '
-                                        '(${_obras.where((w) => w.temLocalizacao).length})',
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                      selected: _mostrarObras,
-                                      onSelected: (v) =>
-                                          setState(() => _mostrarObras = v),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (carregando)
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2),
-                                ),
-                            ],
-                          ),
+                          padding: const EdgeInsets.all(12),
+                          child: _filtrosCard(carregando),
                         ),
                       ),
                     ),
-                  ),
-                ),
-
-                if (erro)
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 24,
-                    child: Card(
-                      color: Colors.white,
-                      child: const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                          'Não foi possível carregar os dados do mapa. '
-                          'Verifique sua conexão e as regras do Firestore.',
-                          style: TextStyle(fontSize: 12),
+                    if (!erro &&
+                        !carregando &&
+                        _mostrarOcorrencias &&
+                        ocorrencias.isEmpty)
+                      Positioned(
+                        left: 16,
+                        right: 72,
+                        bottom: 24,
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              _filtros.isActive
+                                  ? 'Nenhuma ocorrência encontrada com esses filtros.'
+                                  : 'Nenhuma ocorrência visível cadastrada.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
                         ),
                       ),
+                    if (erro)
+                      const Positioned(
+                        left: 16,
+                        right: 72,
+                        bottom: 24,
+                        child: Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Text(
+                              'Não foi possível carregar os dados do mapa. '
+                              'Verifique sua conexão e as regras do Firestore.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      right: 16,
+                      bottom: 24,
+                      child: FloatingActionButton.small(
+                        heroTag: 'centralizar_mapa',
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.primary,
+                        onPressed: _centralizar,
+                        child: const Icon(Icons.center_focus_strong),
+                      ),
                     ),
-                  ),
-
-                // CENTRALIZAR
-                Positioned(
-                  right: 16,
-                  bottom: 24,
-                  child: FloatingActionButton.small(
-                    heroTag: 'centralizar_mapa',
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.primary,
-                    onPressed: _centralizar,
-                    child: const Icon(Icons.center_focus_strong),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             );
           },
         );
+      },
+    );
+  }
+}
+
+String _rotuloImpacto(String impacto) => switch (impacto) {
+      'baixo' => 'Baixo',
+      'medio' => 'Médio',
+      'alto' => 'Alto',
+      _ => impacto,
+    };
+
+class _BotaoApoiar extends StatefulWidget {
+  const _BotaoApoiar({
+    required this.occurrenceId,
+    required this.apoiosCount,
+    required this.firebaseAuth,
+    required this.firestore,
+  });
+
+  final String occurrenceId;
+  final int apoiosCount;
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
+
+  @override
+  State<_BotaoApoiar> createState() => _BotaoApoiarState();
+}
+
+class _BotaoApoiarState extends State<_BotaoApoiar> {
+  bool _enviando = false;
+
+  Future<void> _apoiar() async {
+    var user = widget.firebaseAuth.currentUser;
+    if (user == null) {
+      final autenticado = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AuthScreen(
+            authService: AuthService(
+              firebaseAuth: widget.firebaseAuth,
+              firestore: widget.firestore,
+            ),
+          ),
+        ),
+      );
+      if (autenticado != true || !mounted) return;
+      user = widget.firebaseAuth.currentUser;
+    }
+    if (user == null) return;
+
+    setState(() => _enviando = true);
+    try {
+      await SupportService(firestore: widget.firestore).apoiar(
+        occurrenceId: widget.occurrenceId,
+        userId: user.uid,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Seu apoio foi registrado.')),
+      );
+    } on StateError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível registrar o apoio: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = widget.firebaseAuth.currentUser?.uid;
+    final button = ElevatedButton.icon(
+      onPressed: _enviando ? null : _apoiar,
+      icon: _enviando
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.thumb_up_alt_outlined),
+      label: Text(
+        _enviando
+            ? 'Registrando apoio...'
+            : 'Apoiar (${widget.apoiosCount})',
+      ),
+    );
+    if (userId == null) return SizedBox(width: double.infinity, child: button);
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: widget.firestore
+          .collection('supports')
+          .doc('${widget.occurrenceId}_$userId')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Text('Não foi possível verificar seu apoio.');
+        }
+        final supported = snapshot.data?.exists ?? false;
+        if (supported) {
+          return Text('Você apoiou (${widget.apoiosCount}).');
+        }
+        return SizedBox(width: double.infinity, child: button);
       },
     );
   }

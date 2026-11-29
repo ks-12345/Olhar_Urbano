@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../models/occurrence_model.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
+import '../../utils/occurrence_filters.dart';
 import '../auth/auth_screen.dart';
+import '../notifications/notifications_page.dart';
 
 // PERFIL (atualiza sozinho quando o usuário entra ou sai)
 class ProfilePage extends StatelessWidget {
@@ -19,8 +22,8 @@ class ProfilePage extends StatelessWidget {
     required this.onLogout,
     FirebaseAuth? firebaseAuth,
     FirebaseFirestore? firestore,
-  })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        firestore = firestore ?? FirebaseFirestore.instance;
+  }) : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+       firestore = firestore ?? FirebaseFirestore.instance;
 
   @override
   Widget build(BuildContext context) {
@@ -50,10 +53,7 @@ class ProfilePage extends StatelessWidget {
 }
 
 class _PerfilDeslogado extends StatelessWidget {
-  const _PerfilDeslogado({
-    required this.firebaseAuth,
-    required this.firestore,
-  });
+  const _PerfilDeslogado({required this.firebaseAuth, required this.firestore});
 
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
@@ -67,8 +67,11 @@ class _PerfilDeslogado extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.account_circle_outlined,
-                  size: 70, color: AppColors.primary),
+              const Icon(
+                Icons.account_circle_outlined,
+                size: 70,
+                color: AppColors.primary,
+              ),
               const SizedBox(height: 18),
               const Text(
                 'Meu perfil',
@@ -136,12 +139,43 @@ class _PerfilLogado extends StatefulWidget {
 }
 
 class _PerfilLogadoState extends State<_PerfilLogado> {
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
-      widget.firestore
-          .collection('occurrences')
-          .where('userId', isEqualTo: widget.usuario.uid)
-          .orderBy('criadoEm', descending: true)
-          .snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream = widget
+      .firestore
+      .collection('occurrences')
+      .where('userId', isEqualTo: widget.usuario.uid)
+      .where('visivel', isEqualTo: true)
+      .orderBy('criadoEm', descending: true)
+      .limit(500)
+      .snapshots();
+
+  final TextEditingController _bairroFiltroController = TextEditingController();
+  late final NotificationService _notificationService = NotificationService(
+    firestore: widget.firestore,
+  );
+  String? _filtroCategoria;
+  String? _filtroStatus;
+  PeriodFilter _filtroPeriodo = PeriodFilter.all;
+
+  static const _categorias = {
+    'acessibilidade': 'Acessibilidade',
+    'infraestrutura': 'Infraestrutura',
+    'seguranca_risco': 'Segurança e risco',
+    'pontos_positivos': 'Pontos positivos',
+    'obras_interdicoes': 'Obras e interdições',
+  };
+
+  static const _status = {
+    'registrada': 'Registrada',
+    'em_analise': 'Em análise',
+    'em_andamento': 'Em andamento',
+    'resolvida': 'Resolvida',
+  };
+
+  @override
+  void dispose() {
+    _bairroFiltroController.dispose();
+    super.dispose();
+  }
 
   Future<void> _sair() async {
     await widget.firebaseAuth.signOut();
@@ -159,11 +193,13 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _stream,
         builder: (context, snapshot) {
-          final ocorrencias = (snapshot.data?.docs ?? [])
-              .map(Occurrence.fromDoc)
-              .toList()
-            ..sort((a, b) => (b.criadoEm ?? DateTime.now())
-                .compareTo(a.criadoEm ?? DateTime.now()));
+          final ocorrencias =
+              (snapshot.data?.docs ?? []).map(Occurrence.fromDoc).toList()
+                ..sort(
+                  (a, b) => (b.criadoEm ?? DateTime.now()).compareTo(
+                    a.criadoEm ?? DateTime.now(),
+                  ),
+                );
 
           final total = ocorrencias.length;
           final abertas = ocorrencias
@@ -172,11 +208,49 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
           final resolvidas = ocorrencias
               .where((o) => grupoStatus(o.status) == 'resolvida')
               .length;
+          final filtros = OccurrenceFilters(
+            categoryId: _filtroCategoria,
+            status: _filtroStatus,
+            bairro: _bairroFiltroController.text,
+            period: _filtroPeriodo,
+          );
+          final filtradas = filtros.apply(ocorrencias);
 
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
               const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: StreamBuilder<int>(
+                  stream: _notificationService.unreadCountFor(usuario.uid),
+                  builder: (context, countSnapshot) {
+                    final count = countSnapshot.data ?? 0;
+                    return TextButton.icon(
+                      onPressed: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => NotificationsPage(
+                            userId: usuario.uid,
+                            service: _notificationService,
+                          ),
+                        ),
+                      ),
+                      icon: Tooltip(
+                        message: countSnapshot.hasError
+                            ? 'Não foi possível carregar o contador.'
+                            : 'Notificações não lidas: $count',
+                        child: Badge(
+                          isLabelVisible: !countSnapshot.hasError && count > 0,
+                          label: Text('$count'),
+                          child: const Icon(Icons.notifications_outlined),
+                        ),
+                      ),
+                      label: const Text('Notificações'),
+                    );
+                  },
+                ),
+              ),
 
               // CARTÃO DO USUÁRIO
               Container(
@@ -252,6 +326,109 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
                   color: AppColors.dark,
                 ),
               ),
+              const SizedBox(height: 4),
+              const Text(
+                'Mostrando até 500 registros visíveis mais recentes.',
+                style: TextStyle(fontSize: 12, color: AppColors.text),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _filtroCategoria,
+                decoration: const InputDecoration(
+                  labelText: 'Filtrar por categoria',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Todas')),
+                  for (final entry in _categorias.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _filtroCategoria = value),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _filtroStatus,
+                decoration: const InputDecoration(
+                  labelText: 'Filtrar por status',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Todos')),
+                  for (final entry in _status.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _filtroStatus = value),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _bairroFiltroController,
+                decoration: const InputDecoration(
+                  labelText: 'Filtrar por bairro',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<PeriodFilter>(
+                initialValue: _filtroPeriodo,
+                decoration: const InputDecoration(
+                  labelText: 'Período',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: PeriodFilter.last7Days,
+                    child: Text('Últimos 7 dias'),
+                  ),
+                  DropdownMenuItem(
+                    value: PeriodFilter.last30Days,
+                    child: Text('Últimos 30 dias'),
+                  ),
+                  DropdownMenuItem(
+                    value: PeriodFilter.all,
+                    child: Text('Todo o período'),
+                  ),
+                ],
+                onChanged: (value) =>
+                    setState(() => _filtroPeriodo = value ?? PeriodFilter.all),
+              ),
+              if (filtros.isActive) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Filtros ativos: '
+                  '${_filtroCategoria == null ? '' : '${_categorias[_filtroCategoria]} · '}'
+                  '${_filtroStatus == null ? '' : '${_status[_filtroStatus]} · '}'
+                  '${_bairroFiltroController.text.trim().isEmpty ? '' : 'Bairro: ${_bairroFiltroController.text.trim()} · '}'
+                  '${_filtroPeriodo == PeriodFilter.last7Days
+                      ? 'Últimos 7 dias'
+                      : _filtroPeriodo == PeriodFilter.last30Days
+                      ? 'Últimos 30 dias'
+                      : ''}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.text),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => setState(() {
+                      _filtroCategoria = null;
+                      _filtroStatus = null;
+                      _filtroPeriodo = PeriodFilter.all;
+                      _bairroFiltroController.clear();
+                    }),
+                    child: const Text('Limpar filtros'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
 
               if (snapshot.hasError)
@@ -270,13 +447,18 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
                 const MensagemCentral(
                   icone: Icons.add_location_alt_outlined,
                   titulo: 'Você ainda não registrou nada',
-                  detalhe: 'Use a aba Registrar para reportar '
+                  detalhe:
+                      'Use a aba Registrar para reportar '
                       'um problema na sua cidade.',
                 )
+              else if (filtradas.isEmpty)
+                const MensagemCentral(
+                  icone: Icons.filter_alt_off_outlined,
+                  titulo: 'Nenhuma ocorrência encontrada com esses filtros',
+                  detalhe: 'Altere os filtros ou limpe a seleção atual.',
+                )
               else
-                ...ocorrencias.map(
-                  (o) => _CartaoOcorrencia(ocorrencia: o),
-                ),
+                ...filtradas.map((o) => _CartaoOcorrencia(ocorrencia: o)),
 
               const SizedBox(height: 20),
               OutlinedButton.icon(
@@ -329,9 +511,7 @@ class _Numero extends StatelessWidget {
 class _CartaoOcorrencia extends StatelessWidget {
   final Occurrence ocorrencia;
 
-  const _CartaoOcorrencia({
-    required this.ocorrencia,
-  });
+  const _CartaoOcorrencia({required this.ocorrencia});
 
   @override
   Widget build(BuildContext context) {
@@ -349,8 +529,12 @@ class _CartaoOcorrencia extends StatelessWidget {
           Row(
             children: [
               Icon(
-                iconeCategoria(ocorrencia.categoryId),
-                color: AppColors.primary,
+                ocorrencia.isPositive
+                    ? Icons.thumb_up_alt_outlined
+                    : iconeCategoria(ocorrencia.categoryId),
+                color: ocorrencia.isPositive
+                    ? const Color(0xFF2E8B57)
+                    : AppColors.primary,
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -367,6 +551,17 @@ class _CartaoOcorrencia extends StatelessWidget {
               StatusChip(status: ocorrencia.status),
             ],
           ),
+          if (ocorrencia.isPositive)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Ponto positivo',
+                style: TextStyle(
+                  color: Color(0xFF2E8B57),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: Column(
@@ -386,7 +581,9 @@ class _CartaoOcorrencia extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   '${ocorrencia.bairro}\n'
-                  'Registrada em ${formatarData(ocorrencia.criadoEm)}',
+                  'Registrada em ${formatarData(ocorrencia.criadoEm)}'
+                  '${ocorrencia.impacto == null ? '' : '\nImpacto: ${ocorrencia.impacto}'}'
+                  '\nApoios: ${ocorrencia.apoiosCount}',
                   style: const TextStyle(fontSize: 11, color: Colors.grey),
                 ),
               ],
