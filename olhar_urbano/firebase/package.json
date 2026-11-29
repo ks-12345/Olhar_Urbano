@@ -1,0 +1,12 @@
+{
+  "name": "olhar-urbano-firestore-tests",
+  "private": true,
+  "scripts": {
+    "test:rules": "firebase --config ../firebase.json emulators:exec --only firestore \"node --test tests/firestore.rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^11.0.2",
+    "firebase-tools": "^13.30.0"
+  }
+}
