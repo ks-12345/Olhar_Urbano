@@ -29,3 +29,17 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Divergência:** o modelo detalhado de `works` não lista `endereco`, mas o app o exibe e a documentação funcional prevê informações de localização.
 - **Decisão:** preservar `endereco` como campo opcional de apresentação em `works`, sem torná-lo obrigatório nem usá-lo para autorização, filtros indexados ou auditoria.
 - **Motivo:** mantém a tela atual útil e não conflita com os campos obrigatórios do contrato; poderá ser substituído por uma representação mais completa de localização em etapa futura.
+
+## D-005 — Leitura do conteúdo requer autenticação
+
+- **Data:** 29/11/2026
+- **Divergência:** a interface inicial permitia abrir mapa e obras sem login, enquanto o guia Firebase determina que a leitura de ocorrências, obras e configurações exige usuário autenticado, justificando que o cidadão crie conta antes de consultar o mapa.
+- **Decisão:** preservar a regra documentada de leitura autenticada e solicitar login ao abrir qualquer tela que lê Firestore; a tela inicial continua pública.
+- **Motivo:** evita uma interface que inevitavelmente exibiria `permission-denied` e mantém app, regras e guia Firebase alinhados. Uma decisão futura pode tornar a consulta realmente pública, com alteração coordenada das regras.
+
+## D-006 — Migração não inventa bairro ausente
+
+- **Data:** 29/11/2026
+- **Divergência:** os documentos legados em `ocorrencias` gravam endereço, mas não gravam o campo obrigatório `bairro` do novo contrato.
+- **Decisão:** o script de migração ignora e relata registros sem `bairro`; eles devem ser completados manualmente e depois migrados em nova execução.
+- **Motivo:** não é seguro inferir bairro de um endereço textual e gravar dado possivelmente incorreto. O novo formulário já exige esse campo.
