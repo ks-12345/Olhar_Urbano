@@ -1,0 +1,195 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(profilePath(request.auth.uid));
+    }
+
+    function currentRole() {
+      return get(profilePath(request.auth.uid)).data.role;
+    }
+
+    function isManager() {
+      return hasProfile() && currentRole() in ['manager', 'admin'];
+    }
+
+    function isAdmin() {
+      return hasProfile() && currentRole() == 'admin';
+    }
+
+    function isValidRole(role) {
+      return role in ['citizen', 'manager', 'admin'];
+    }
+
+    function isValidOccurrenceStatus(status) {
+      return status in ['registrada', 'em_analise', 'em_andamento', 'resolvida'];
+    }
+
+    function validUser(data) {
+      return data.keys().hasAll(['nome', 'email', 'role', 'criadoEm'])
+        && data.keys().hasOnly(['nome', 'email', 'role', 'fcmToken', 'criadoEm'])
+        && data.nome is string && data.nome.size() >= 3 && data.nome.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 254
+        && isValidRole(data.role)
+        && data.criadoEm is timestamp
+        && (!('fcmToken' in data) || data.fcmToken is string);
+    }
+
+    function validOccurrence(data) {
+      return data.keys().hasAll([
+          'userId', 'categoryId', 'descricao', 'lat', 'lng', 'bairro',
+          'status', 'criadoEm', 'atualizadoEm'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'categoryId', 'descricao', 'photoUrl', 'lat', 'lng',
+          'bairro', 'status', 'previsaoResolucao', 'criadoEm', 'atualizadoEm'
+        ])
+        && data.userId is string
+        && data.categoryId is string && data.categoryId.size() > 0
+        && data.descricao is string && data.descricao.size() >= 10
+          && data.descricao.size() <= 2000
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.bairro is string && data.bairro.size() >= 2 && data.bairro.size() <= 120
+        && isValidOccurrenceStatus(data.status)
+        && data.criadoEm is timestamp && data.atualizadoEm is timestamp
+        && (!('photoUrl' in data) || data.photoUrl is string)
+        && (!('previsaoResolucao' in data) || data.previsaoResolucao is timestamp);
+    }
+
+    function validWork(data) {
+      return data.keys().hasAll([
+          'titulo', 'descricao', 'lat', 'lng', 'status', 'criadoPor', 'criadoEm'
+        ])
+        && data.keys().hasOnly([
+          'titulo', 'descricao', 'endereco', 'lat', 'lng', 'periodo', 'status',
+          'criadoPor', 'criadoEm'
+        ])
+        && data.titulo is string && data.titulo.size() > 0 && data.titulo.size() <= 160
+        && data.descricao is string && data.descricao.size() <= 2000
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.status is string && data.status.size() > 0
+        && data.criadoPor is string && data.criadoEm is timestamp
+        && (!('endereco' in data) || data.endereco is string)
+        && (!('periodo' in data) || data.periodo is map);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isManager());
+      allow create: if signedIn() && request.auth.uid == uid
+        && validUser(request.resource.data)
+        && request.resource.data.role == 'citizen';
+      allow update: if validUser(request.resource.data) && (
+        (signedIn() && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['nome', 'email', 'fcmToken']))
+        || isAdmin()
+      );
+      allow delete: if false;
+    }
+
+    match /categories/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /statuses/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /occurrences/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && validOccurrence(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'registrada'
+        && !('previsaoResolucao' in request.resource.data);
+      allow update: if validOccurrence(request.resource.data) && (
+        (signedIn() && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['descricao', 'photoUrl', 'atualizadoEm']))
+        || (isManager()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'previsaoResolucao', 'atualizadoEm']))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /supports/{supportId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['occurrenceId', 'userId', 'criadoEm'])
+        && request.resource.data.keys().hasOnly(['occurrenceId', 'userId', 'criadoEm'])
+        && request.resource.data.occurrenceId is string
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.criadoEm is timestamp
+        && supportId == request.resource.data.occurrenceId + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId));
+      allow update, delete: if false;
+    }
+
+    match /works/{id} {
+      allow read: if signedIn();
+      allow create: if isManager() && validWork(request.resource.data)
+        && request.resource.data.criadoPor == request.auth.uid;
+      allow update: if isManager() && validWork(request.resource.data)
+        && request.resource.data.criadoPor == resource.data.criadoPor
+        && request.resource.data.criadoEm == resource.data.criadoEm;
+      allow delete: if isAdmin();
+    }
+
+    match /road_blocks/{id} {
+      allow read: if signedIn();
+      allow create, update: if isManager();
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isManager()
+        && request.resource.data.keys().hasAll(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
+        && request.resource.data.keys().hasOnly(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
+        && request.resource.data.userId is string
+        && request.resource.data.occurrenceId is string
+        && request.resource.data.mensagem is string
+        && request.resource.data.mensagem.size() > 0
+        && request.resource.data.lida == false
+        && request.resource.data.criadoEm is timestamp;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida'])
+        && request.resource.data.lida is bool;
+      allow delete: if false;
+    }
+
+    match /audit_logs/{id} {
+      allow read: if isManager();
+      allow create: if isManager()
+        && request.resource.data.keys().hasAll([
+          'actorId', 'action', 'targetCollection', 'targetId', 'criadoEm'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'actorId', 'action', 'targetCollection', 'targetId', 'criadoEm'
+        ])
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.targetCollection is string
+        && request.resource.data.targetId is string
+        && request.resource.data.criadoEm is timestamp;
+      allow update, delete: if false;
+    }
+  }
+}
