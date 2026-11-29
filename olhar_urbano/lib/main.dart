@@ -21,6 +21,7 @@ import 'screens/map/map_page.dart';
 import 'screens/profile/profile_page.dart';
 import 'screens/works/works_page.dart';
 import 'services/notification_service.dart';
+import 'services/occurrence_service.dart';
 import 'theme/app_colors.dart';
 
 Future<void> main() async {
@@ -663,13 +664,21 @@ class ReportPage extends StatefulWidget {
     FirebaseAuth? firebaseAuth,
     FirebaseFirestore? firestore,
     CloudinaryService? cloudinaryService,
+    OccurrenceService? occurrenceService,
+    this.addressGeocoder,
   })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
         firestore = firestore ?? FirebaseFirestore.instance,
-        cloudinaryService = cloudinaryService ?? CloudinaryService();
+        cloudinaryService = cloudinaryService ?? CloudinaryService(),
+        occurrenceService = occurrenceService ??
+            OccurrenceService(
+              firestore: firestore ?? FirebaseFirestore.instance,
+            );
 
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
   final CloudinaryService cloudinaryService;
+  final OccurrenceService occurrenceService;
+  final Future<GeoPoint> Function(String address)? addressGeocoder;
 
   @override
   State<ReportPage> createState() => _ReportPageState();
@@ -744,6 +753,15 @@ class _ReportPageState extends State<ReportPage> {
     _debounce?.cancel();
 
     final busca = texto.trim();
+    if (widget.addressGeocoder != null) {
+      setState(() {
+        _avisoSugestoes = null;
+        _sugestoes = [];
+        _buscandoSugestoes = false;
+      });
+      return;
+    }
+
     if (busca.length < 3) {
       setState(() {
         _avisoSugestoes = null;
@@ -1035,7 +1053,7 @@ class _ReportPageState extends State<ReportPage> {
           }
         }
       } catch (_) {
-        // Mantém o texto padrão.
+        debugPrint('Não foi possível converter as coordenadas em endereço.');
       }
 
       if (!mounted) return;
@@ -1048,6 +1066,7 @@ class _ReportPageState extends State<ReportPage> {
 
       _mostrarMensagem('Localização obtida pelo GPS.');
     } catch (e) {
+      debugPrint('Falha ao obter localização pelo GPS: $e');
       _mostrarMensagem(
         e.toString().replaceFirst('Exception: ', ''),
       );
@@ -1066,6 +1085,14 @@ class _ReportPageState extends State<ReportPage> {
 
     if (endereco.isEmpty) {
       throw Exception('Informe o endereço ou use o GPS.');
+    }
+
+    final addressGeocoder = widget.addressGeocoder;
+    if (addressGeocoder != null) {
+      final coordenadas = await addressGeocoder(endereco);
+      _latitude = coordenadas.latitude;
+      _longitude = coordenadas.longitude;
+      return;
     }
 
     if (kIsWeb) {
@@ -1104,14 +1131,24 @@ class _ReportPageState extends State<ReportPage> {
   }
 
   Future<void> _registrarOcorrencia() async {
-    if (!_formKey.currentState!.validate()) return;
-
     if (_categoria == null) {
-      _mostrarMensagem('Selecione uma categoria.');
+      _registrarFalha('Selecione uma categoria.');
       return;
     }
     if (_impacto == null) {
-      _mostrarMensagem('Selecione o impacto percebido.');
+      _registrarFalha('Selecione o impacto percebido.');
+      return;
+    }
+
+    final form = _formKey.currentState;
+    if (form == null) {
+      _registrarFalha(
+        'Não foi possível validar o formulário. Feche e abra esta tela.',
+      );
+      return;
+    }
+    if (!form.validate()) {
+      _registrarFalha('Revise os campos destacados antes de registrar.');
       return;
     }
 
@@ -1124,9 +1161,17 @@ class _ReportPageState extends State<ReportPage> {
       }
 
       await _buscarCoordenadasDoEndereco();
+      if (_latitude == null || _longitude == null) {
+        throw Exception(
+          'Não foi possível obter as coordenadas. Escolha uma sugestão '
+          'de endereço ou use o GPS.',
+        );
+      }
 
       String? photoUrl;
-      if (_foto != null) {
+      final fotoIgnorada =
+          _foto != null && !widget.cloudinaryService.configurado;
+      if (_foto != null && widget.cloudinaryService.configurado) {
         setState(() {
           _enviandoFoto = true;
           _progressoUpload = 0;
@@ -1140,21 +1185,18 @@ class _ReportPageState extends State<ReportPage> {
         if (mounted) setState(() => _enviandoFoto = false);
       }
 
-      await widget.firestore.collection('occurrences').add({
-        'categoryId': _categoria,
-        'descricao': _descricaoController.text.trim(),
-        'lat': _latitude,
-        'lng': _longitude,
-        'bairro': _bairroController.text.trim(),
-        'userId': usuario.uid,
-        'status': 'registrada',
-        'visivel': true,
-        'impacto': _impacto,
-        'apoiosCount': 0,
-        if (photoUrl != null) 'photoUrl': photoUrl,
-        'criadoEm': FieldValue.serverTimestamp(),
-        'atualizadoEm': FieldValue.serverTimestamp(),
-      }).timeout(const Duration(seconds: 15));
+      await widget.occurrenceService
+          .registrar(
+            userId: usuario.uid,
+            categoryId: _categoria!,
+            descricao: _descricaoController.text,
+            lat: _latitude!,
+            lng: _longitude!,
+            bairro: _bairroController.text,
+            impacto: _impacto!,
+            photoUrl: photoUrl,
+          )
+          .timeout(const Duration(seconds: 15));
 
       if (!mounted) return;
 
@@ -1171,12 +1213,15 @@ class _ReportPageState extends State<ReportPage> {
         _impacto = null;
       });
 
-      _mostrarMensagem('Ocorrência registrada com sucesso!');
-    } catch (e) {
       _mostrarMensagem(
-        'Não foi possível registrar: '
-        '${e.toString().replaceFirst('Exception: ', '')}',
+        fotoIgnorada
+            ? 'Ocorrência registrada sem foto porque o Cloudinary não está '
+                'configurado.'
+            : 'Ocorrência registrada com sucesso!',
       );
+    } catch (error, stackTrace) {
+      debugPrint('Falha ao registrar ocorrência: $error\n$stackTrace');
+      _mostrarMensagem(_mensagemErroEnvio(error));
     } finally {
       if (mounted) {
         setState(() {
@@ -1185,6 +1230,35 @@ class _ReportPageState extends State<ReportPage> {
         });
       }
     }
+  }
+
+  void _registrarFalha(String mensagem) {
+    debugPrint('Envio de ocorrência interrompido: $mensagem');
+    _mostrarMensagem(mensagem);
+  }
+
+  String _mensagemErroEnvio(Object error) {
+    if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return 'O Firestore recusou o registro. Verifique sua conta e as '
+            'permissões e tente novamente.';
+      }
+      if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
+        return 'Não foi possível conectar ao serviço. Verifique sua internet '
+            'e tente novamente.';
+      }
+      return 'Não foi possível salvar a ocorrência no Firestore. Tente '
+          'novamente.';
+    }
+    if (error is TimeoutException) {
+      return 'O envio demorou demais. Verifique sua conexão e tente novamente.';
+    }
+    if (error is StateError) return error.message;
+    if (error is ArgumentError) return error.message.toString();
+    if (error is Exception) {
+      return error.toString().replaceFirst('Exception: ', '');
+    }
+    return 'Ocorreu um erro inesperado ao registrar. Tente novamente.';
   }
 
   Future<void> _selecionarFoto(ImageSource source) async {
@@ -1206,24 +1280,31 @@ class _ReportPageState extends State<ReportPage> {
       final foto = await widget.cloudinaryService
           .comprimir(await arquivo.readAsBytes());
       if (mounted) setState(() => _foto = foto);
-    } on StateError catch (error) {
+    } on StateError catch (error, stackTrace) {
+      debugPrint('Falha ao preparar a foto: $error\n$stackTrace');
       _mostrarMensagem(error.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Falha ao selecionar ou comprimir a foto: $error\n$stackTrace');
       _mostrarMensagem('Não foi possível preparar a foto. Tente novamente.');
     }
   }
 
   Future<void> _escolherFoto() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Wrap(children: [
-          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Usar câmera'), onTap: () => Navigator.pop(context, ImageSource.camera)),
-          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Escolher da galeria'), onTap: () => Navigator.pop(context, ImageSource.gallery)),
-        ]),
-      ),
-    );
-    if (source != null) await _selecionarFoto(source);
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Wrap(children: [
+            ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Usar câmera'), onTap: () => Navigator.pop(context, ImageSource.camera)),
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Escolher da galeria'), onTap: () => Navigator.pop(context, ImageSource.gallery)),
+          ]),
+        ),
+      );
+      if (source != null) await _selecionarFoto(source);
+    } catch (error, stackTrace) {
+      debugPrint('Falha ao abrir opções de foto: $error\n$stackTrace');
+      _mostrarMensagem('Não foi possível abrir as opções de foto.');
+    }
   }
 
   @override
@@ -1335,8 +1416,12 @@ class _ReportPageState extends State<ReportPage> {
                   if (valor.trim().length < 10) {
                     return 'Digite pelo menos 10 caracteres.';
                   }
+                  if (valor.trim().length > 2000) {
+                    return 'A descrição deve ter no máximo 2000 caracteres.';
+                  }
                   return null;
                 },
+                maxLength: 2000,
               ),
               const SizedBox(height: 16),
 
@@ -1372,9 +1457,15 @@ class _ReportPageState extends State<ReportPage> {
                   labelText: 'Bairro',
                   border: OutlineInputBorder(),
                 ),
-                validator: (valor) => valor == null || valor.trim().isEmpty
-                    ? 'Informe o bairro.'
-                    : null,
+                validator: (valor) {
+                  final bairro = valor?.trim() ?? '';
+                  if (bairro.length < 2) return 'Informe um bairro válido.';
+                  if (bairro.length > 120) {
+                    return 'O bairro deve ter no máximo 120 caracteres.';
+                  }
+                  return null;
+                },
+                maxLength: 120,
               ),
 
               if (_avisoSugestoes != null)
