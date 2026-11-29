@@ -2,8 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/firestore_collections.dart';
 
 class SupportService {
-  SupportService({required FirebaseFirestore firestore})
-      : _firestore = firestore;
+  SupportService({required this._firestore});
 
   final FirebaseFirestore _firestore;
 
