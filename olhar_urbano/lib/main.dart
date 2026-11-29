@@ -1,0 +1,1402 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
+
+import 'firebase_options.dart';
+import 'screens/auth/auth_screen.dart';
+import 'screens/map/map_page.dart';
+import 'screens/profile/profile_page.dart';
+import 'screens/works/works_page.dart';
+import 'theme/app_colors.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+
+    runApp(const OlharUrbanoApp());
+  } catch (e) {
+    runApp(FirebaseErrorApp(error: e.toString()));
+  }
+}
+
+// CHAVE DA GOOGLE PLACES API
+// Cole aqui a sua chave. Se ficar vazia, o app usa o Photon (gratuito).
+const String googlePlacesApiKey = '';
+
+// CHAVE DO GEOAPIFY (gratuita, sem cartão): https://myprojects.geoapify.com
+// Usada apenas se a chave do Google acima estiver vazia.
+const String geoapifyApiKey = '';
+
+// APLICATIVO PRINCIPAL
+class OlharUrbanoApp extends StatelessWidget {
+  const OlharUrbanoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Olhar Urbano',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: AppColors.background,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          primary: AppColors.primary,
+          secondary: AppColors.secondary,
+          surface: Colors.white,
+        ),
+        fontFamily: 'Poppins',
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.dark,
+          elevation: 0,
+          centerTitle: false,
+        ),
+      ),
+      home: const MainNavigation(),
+    );
+  }
+}
+
+// NAVEGAÇÃO PRINCIPAL
+class MainNavigation extends StatefulWidget {
+  const MainNavigation({super.key});
+
+  @override
+  State<MainNavigation> createState() => _MainNavigationState();
+}
+
+class _MainNavigationState extends State<MainNavigation> {
+  int selectedIndex = 0;
+
+  // CONTROLA A NAVEGAÇÃO E A AUTENTICAÇÃO
+  Future<void> changePage(int index) async {
+    // Registrar e Perfil precisam de autenticação.
+    if ((index == 2 || index == 4) &&
+        FirebaseAuth.instance.currentUser == null) {
+      final resultado = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const AuthScreen(),
+        ),
+      );
+
+      if (!mounted || resultado != true) return;
+    }
+
+    setState(() {
+      selectedIndex = index;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomePage(onNavigate: changePage),
+      const MapPage(),
+      const ReportPage(),
+      const WorksPage(),
+      ProfilePage(onLogout: () {
+        setState(() {
+          selectedIndex = 0;
+        });
+      }),
+    ];
+
+    return Scaffold(
+      body: IndexedStack(
+        index: selectedIndex,
+        children: pages,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: changePage,
+        backgroundColor: Colors.white,
+        indicatorColor: AppColors.secondary.withValues(alpha: 0.15),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Início',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map),
+            label: 'Mapa',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.add_circle_outline),
+            selectedIcon: Icon(Icons.add_circle),
+            label: 'Registrar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.construction_outlined),
+            selectedIcon: Icon(Icons.construction),
+            label: 'Obras',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Perfil',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// TELA INICIAL
+class HomePage extends StatelessWidget {
+  final Future<void> Function(int) onNavigate;
+
+  const HomePage({
+    super.key,
+    required this.onNavigate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // CABEÇALHO
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Icon(
+                    Icons.location_city,
+                    color: Colors.white,
+                    size: 27,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'OLHAR URBANO',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      Text(
+                        'A cidade pelos olhos de quem vive nela',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(
+                    Icons.notifications_none,
+                    color: AppColors.dark,
+                    size: 27,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 28),
+
+            const Text(
+              'Olá, cidadão! 👋',
+              style: TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+                color: AppColors.dark,
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            const Text(
+              'Sua participação ajuda a construir uma cidade melhor.',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.text,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            // BANNER
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    AppColors.primary,
+                    AppColors.secondary,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Sua cidade,\nseu olhar, sua voz.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Identifique problemas urbanos e ajude '
+                    'a transformar sua comunidade.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: () => onNavigate(2),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Registrar ocorrência'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 13,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 28),
+
+            const Text(
+              'Explore o aplicativo',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: AppColors.dark,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.35,
+              children: [
+                QuickAccessCard(
+                  icon: Icons.map_outlined,
+                  title: 'Mapa urbano',
+                  subtitle: 'Explore sua cidade',
+                  onTap: () => onNavigate(1),
+                ),
+                QuickAccessCard(
+                  icon: Icons.report_problem_outlined,
+                  title: 'Ocorrências',
+                  subtitle: 'Registre problemas',
+                  onTap: () => onNavigate(2),
+                ),
+                QuickAccessCard(
+                  icon: Icons.construction_outlined,
+                  title: 'Obras públicas',
+                  subtitle: 'Acompanhe projetos',
+                  onTap: () => onNavigate(3),
+                ),
+                QuickAccessCard(
+                  icon: Icons.person_outline,
+                  title: 'Meu perfil',
+                  subtitle: 'Seus dados e histórico',
+                  onTap: () => onNavigate(4),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 28),
+
+            const Text(
+              'O que você pode reportar?',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+                color: AppColors.dark,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            const Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                CategoryChip(
+                  icon: Icons.lightbulb_outline,
+                  label: 'Iluminação',
+                ),
+                CategoryChip(
+                  icon: Icons.accessible,
+                  label: 'Acessibilidade',
+                ),
+                CategoryChip(
+                  icon: Icons.route,
+                  label: 'Infraestrutura',
+                ),
+                CategoryChip(
+                  icon: Icons.directions_bus,
+                  label: 'Transporte',
+                ),
+                CategoryChip(
+                  icon: Icons.warning_amber,
+                  label: 'Riscos',
+                ),
+                CategoryChip(
+                  icon: Icons.more_horiz,
+                  label: 'Outros',
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 28),
+
+            // OLLI
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Row(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: Color(0xFFFFF0DE),
+                    child: Text(
+                      '🐱',
+                      style: TextStyle(fontSize: 32),
+                    ),
+                  ),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Olli tem uma dica!',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.dark,
+                            fontSize: 15,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'Ao registrar uma ocorrência, inclua fotos '
+                          'e uma descrição detalhada.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            const Center(
+              child: Text(
+                'Olhar Urbano • A cidade é de todos.',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// CARD DE ACESSO RÁPIDO
+class QuickAccessCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const QuickAccessCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(
+            color: Colors.grey.withValues(alpha: 0.12),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              color: AppColors.primary,
+              size: 27,
+            ),
+            const SizedBox(height: 9),
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.dark,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 10,
+                color: Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// CATEGORIAS
+class CategoryChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const CategoryChip({
+    super.key,
+    required this.icon,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      avatar: Icon(
+        icon,
+        size: 17,
+        color: AppColors.primary,
+      ),
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 11),
+      ),
+      backgroundColor: Colors.white,
+      side: BorderSide(
+        color: Colors.grey.withValues(alpha: 0.15),
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+    );
+  }
+}
+
+// SUGESTÃO DE ENDEREÇO (autocomplete)
+class _Sugestao {
+  final String titulo;
+  final String subtitulo;
+  final String enderecoCompleto;
+  final String? placeId; // Google: coordenadas buscadas ao escolher
+  final double? latitude;
+  final double? longitude;
+
+  const _Sugestao({
+    required this.titulo,
+    required this.subtitulo,
+    required this.enderecoCompleto,
+    this.placeId,
+    this.latitude,
+    this.longitude,
+  });
+}
+
+// REGISTRAR OCORRÊNCIA
+class ReportPage extends StatefulWidget {
+  const ReportPage({super.key});
+
+  @override
+  State<ReportPage> createState() => _ReportPageState();
+}
+
+class _ReportPageState extends State<ReportPage> {
+  // Criado só quando necessário: o plugin geocoding não tem versão web
+  // e instanciá-lo na criação da tela causava "Unexpected null value".
+  Geocoding get _geocoding => Geocoding();
+  final _formKey = GlobalKey<FormState>();
+  final _descricaoController = TextEditingController();
+  final _enderecoController = TextEditingController();
+  final _bairroController = TextEditingController();
+
+  String? _categoria;
+  double? _latitude;
+  double? _longitude;
+  bool _buscandoLocalizacao = false;
+
+  // Autocomplete de endereço
+  Timer? _debounce;
+  List<_Sugestao> _sugestoes = [];
+  bool _buscandoSugestoes = false;
+  String _ultimaBusca = '';
+  String? _avisoSugestoes; // erro ou "nenhum resultado"
+  String _sessionToken = _novoSessionToken();
+
+  static String _novoSessionToken() {
+    final r = Random.secure();
+    return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
+  }
+  bool _salvando = false;
+
+  final Map<String, String> _categorias = const {
+    'acessibilidade': 'Acessibilidade',
+    'infraestrutura': 'Infraestrutura',
+    'seguranca_risco': 'Segurança e risco',
+    'pontos_positivos': 'Pontos positivos',
+    'obras_interdicoes': 'Obras e interdições',
+  };
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _descricaoController.dispose();
+    _enderecoController.dispose();
+    _bairroController.dispose();
+    super.dispose();
+  }
+
+  void _mostrarMensagem(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(texto)),
+    );
+  }
+
+  // Chamado a cada letra digitada; espera o usuário parar um instante.
+  void _aoDigitarEndereco(String texto) {
+    // Editou o endereço: as coordenadas anteriores deixam de valer.
+    if (_latitude != null || _longitude != null) {
+      setState(() {
+        _latitude = null;
+        _longitude = null;
+      });
+    }
+
+    _debounce?.cancel();
+
+    final busca = texto.trim();
+    if (busca.length < 3) {
+      setState(() {
+        _avisoSugestoes = null;
+        _sugestoes = [];
+        _buscandoSugestoes = false;
+      });
+      return;
+    }
+
+    _debounce = Timer(
+      const Duration(milliseconds: 500),
+      () => _buscarSugestoes(busca),
+    );
+  }
+
+  Future<void> _buscarSugestoes(String busca) async {
+    _ultimaBusca = busca;
+    setState(() {
+      _buscandoSugestoes = true;
+      _avisoSugestoes = null;
+    });
+
+    try {
+      final lista = googlePlacesApiKey.isNotEmpty
+          ? await _sugestoesGoogle(busca)
+          : geoapifyApiKey.isNotEmpty
+              ? await _sugestoesGeoapify(busca)
+              : await _sugestoesPhoton(busca);
+
+      // Ignora respostas antigas se o usuário já digitou mais.
+      if (!mounted || busca != _ultimaBusca) return;
+      setState(() {
+        _sugestoes = lista;
+        _avisoSugestoes =
+            lista.isEmpty ? 'Nenhuma sugestão encontrada.' : null;
+      });
+    } catch (e) {
+      debugPrint('Erro ao buscar sugestões: $e');
+      if (mounted && busca == _ultimaBusca) {
+        setState(() {
+          _sugestoes = [];
+          _avisoSugestoes = 'Não foi possível buscar sugestões ($e).';
+        });
+      }
+    } finally {
+      if (mounted && busca == _ultimaBusca) {
+        setState(() => _buscandoSugestoes = false);
+      }
+    }
+  }
+
+  // Google Places API (New) - Autocomplete
+  Future<List<_Sugestao>> _sugestoesGoogle(String busca) async {
+    final resposta = await http
+        .post(
+          Uri.https('places.googleapis.com', '/v1/places:autocomplete'),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': googlePlacesApiKey,
+          },
+          body: jsonEncode({
+            'input': busca,
+            'languageCode': 'pt-BR',
+            'regionCode': 'br',
+            'includedRegionCodes': ['br'],
+            'sessionToken': _sessionToken,
+          }),
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (resposta.statusCode != 200) {
+      throw Exception('Google Places: ${resposta.statusCode}');
+    }
+
+    final dados = jsonDecode(resposta.body) as Map<String, dynamic>;
+    final itens = dados['suggestions'] as List<dynamic>? ?? [];
+
+    final lista = <_Sugestao>[];
+    for (final item in itens) {
+      final previsao = item['placePrediction'] as Map<String, dynamic>?;
+      if (previsao == null) continue;
+
+      final textoCompleto = previsao['text']?['text'] as String? ?? '';
+      final formato = previsao['structuredFormat'] as Map<String, dynamic>?;
+      final principal = formato?['mainText']?['text'] as String?;
+      final secundario = formato?['secondaryText']?['text'] as String?;
+
+      lista.add(
+        _Sugestao(
+          titulo: principal ?? textoCompleto,
+          subtitulo: secundario ?? '',
+          enderecoCompleto: textoCompleto,
+          placeId: previsao['placeId'] as String?,
+        ),
+      );
+    }
+    return lista;
+  }
+
+  // Google Places API (New) - coordenadas do lugar escolhido
+  Future<void> _coordenadasGoogle(_Sugestao sugestao) async {
+    final uri = Uri.https(
+      'places.googleapis.com',
+      '/v1/places/${sugestao.placeId}',
+      {'sessionToken': _sessionToken},
+    );
+
+    final resposta = await http.get(
+      uri,
+      headers: {
+        'X-Goog-Api-Key': googlePlacesApiKey,
+        'X-Goog-FieldMask': 'location',
+      },
+    ).timeout(const Duration(seconds: 8));
+
+    if (resposta.statusCode != 200) {
+      throw Exception('Não foi possível obter a localização do endereço.');
+    }
+
+    final dados = jsonDecode(resposta.body) as Map<String, dynamic>;
+    _latitude = (dados['location']['latitude'] as num).toDouble();
+    _longitude = (dados['location']['longitude'] as num).toDouble();
+  }
+
+  // Geoapify - plano gratuito, sem cartão
+  Future<List<_Sugestao>> _sugestoesGeoapify(String busca) async {
+    final uri = Uri.https('api.geoapify.com', '/v1/geocode/autocomplete', {
+      'text': busca,
+      'lang': 'pt',
+      'limit': '5',
+      'filter': 'countrycode:br',
+      'apiKey': geoapifyApiKey,
+    });
+
+    final resposta = await http.get(uri).timeout(const Duration(seconds: 8));
+    if (resposta.statusCode != 200) {
+      throw Exception('Geoapify: ${resposta.statusCode}');
+    }
+
+    final dados = jsonDecode(resposta.body) as Map<String, dynamic>;
+    final itens = dados['features'] as List<dynamic>? ?? [];
+
+    final lista = <_Sugestao>[];
+    for (final item in itens) {
+      final props = item['properties'] as Map<String, dynamic>;
+
+      final linha1 = props['address_line1'] as String? ?? '';
+      final linha2 = props['address_line2'] as String? ?? '';
+      final formatado = props['formatted'] as String? ?? linha1;
+
+      lista.add(
+        _Sugestao(
+          titulo: linha1.isEmpty ? formatado : linha1,
+          subtitulo: linha2,
+          enderecoCompleto: formatado,
+          latitude: (props['lat'] as num).toDouble(),
+          longitude: (props['lon'] as num).toDouble(),
+        ),
+      );
+    }
+    return lista;
+  }
+
+  // Photon (OpenStreetMap) - alternativa gratuita, sem chave
+  Future<List<_Sugestao>> _sugestoesPhoton(String busca) async {
+    final uri = Uri.https('photon.komoot.io', '/api/', {
+      'q': busca,
+      'limit': '5',
+      'bbox': '-74.0,-34.0,-34.0,6.0',
+    });
+
+    final resposta = await http.get(uri).timeout(const Duration(seconds: 8));
+    if (resposta.statusCode != 200) throw Exception('Photon');
+
+    final dados = jsonDecode(resposta.body) as Map<String, dynamic>;
+    final itens = dados['features'] as List<dynamic>? ?? [];
+
+    final lista = <_Sugestao>[];
+    for (final item in itens) {
+      final props = item['properties'] as Map<String, dynamic>;
+      final coords = item['geometry']['coordinates'] as List<dynamic>;
+
+      final rua = props['street'] as String?;
+      final numero = props['housenumber'] as String?;
+      final nome = props['name'] as String?;
+
+      final titulo = rua != null
+          ? (numero != null ? '$rua, $numero' : rua)
+          : (nome ?? 'Local sem nome');
+
+      final subtitulo = [
+        props['district'],
+        props['city'] ?? props['county'],
+        props['state'],
+      ]
+          .whereType<String>()
+          .where((parte) => parte.trim().isNotEmpty)
+          .join(', ');
+
+      lista.add(
+        _Sugestao(
+          titulo: titulo,
+          subtitulo: subtitulo,
+          enderecoCompleto: subtitulo.isEmpty ? titulo : '$titulo - $subtitulo',
+          latitude: (coords[1] as num).toDouble(),
+          longitude: (coords[0] as num).toDouble(),
+        ),
+      );
+    }
+    return lista;
+  }
+
+  Future<void> _escolherSugestao(_Sugestao sugestao) async {
+    _debounce?.cancel();
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _enderecoController.text = sugestao.enderecoCompleto;
+      _sugestoes = [];
+      _latitude = sugestao.latitude;
+      _longitude = sugestao.longitude;
+    });
+
+    // Google: as coordenadas vêm numa segunda chamada.
+    if (sugestao.placeId != null) {
+      try {
+        await _coordenadasGoogle(sugestao);
+        if (mounted) setState(() {});
+      } catch (e) {
+        _mostrarMensagem(e.toString().replaceFirst('Exception: ', ''));
+      } finally {
+        // Encerra a sessão de cobrança do autocomplete.
+        _sessionToken = _novoSessionToken();
+      }
+    }
+  }
+
+  Future<void> _usarGPS() async {
+    setState(() => _buscandoLocalizacao = true);
+
+    try {
+      final servicoAtivo = await Geolocator.isLocationServiceEnabled();
+      if (!servicoAtivo) {
+        throw Exception('Ative a localização (GPS) do aparelho.');
+      }
+
+      LocationPermission permissao = await Geolocator.checkPermission();
+
+      if (permissao == LocationPermission.denied) {
+        permissao = await Geolocator.requestPermission();
+      }
+
+      if (permissao == LocationPermission.denied ||
+          permissao == LocationPermission.deniedForever) {
+        throw Exception('Permita o acesso à localização nas configurações.');
+      }
+
+      // Com limite de tempo, para nunca ficar esperando para sempre.
+      final posicao = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+
+      // O endereço é opcional: se o geocoding falhar, o GPS continua valendo.
+      String endereco = 'Localização obtida pelo GPS';
+
+      try {
+        if (kIsWeb) throw UnsupportedError('geocoding indisponível na web');
+
+        final enderecos = await _geocoding.placemarkFromCoordinates(
+          posicao.latitude,
+          posicao.longitude,
+        ).timeout(const Duration(seconds: 8));
+
+        if (enderecos.isNotEmpty) {
+          final local = enderecos.first;
+          final partes = [
+            local.street,
+            local.subLocality,
+            local.locality,
+            local.administrativeArea,
+          ].whereType<String>().where((parte) => parte.trim().isNotEmpty);
+
+          final enderecoFormatado = partes.join(', ');
+          if (enderecoFormatado.isNotEmpty) {
+            endereco = enderecoFormatado;
+          }
+        }
+      } catch (_) {
+        // Mantém o texto padrão.
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _latitude = posicao.latitude;
+        _longitude = posicao.longitude;
+        _enderecoController.text = endereco;
+      });
+
+      _mostrarMensagem('Localização obtida pelo GPS.');
+    } catch (e) {
+      _mostrarMensagem(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _buscandoLocalizacao = false);
+      }
+    }
+  }
+
+  Future<void> _buscarCoordenadasDoEndereco() async {
+    // Se o GPS já preencheu as coordenadas, não precisa buscar de novo.
+    if (_latitude != null && _longitude != null) return;
+
+    final endereco = _enderecoController.text.trim();
+
+    if (endereco.isEmpty) {
+      throw Exception('Informe o endereço ou use o GPS.');
+    }
+
+    if (kIsWeb) {
+      // Na web o plugin geocoding não existe: usa o Nominatim (OpenStreetMap).
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': endereco,
+        'format': 'json',
+        'limit': '1',
+      });
+      final resposta =
+          await http.get(uri).timeout(const Duration(seconds: 10));
+
+      if (resposta.statusCode != 200) {
+        throw Exception('Falha ao buscar o endereço (${resposta.statusCode}).');
+      }
+
+      final lista = jsonDecode(resposta.body) as List<dynamic>;
+      if (lista.isEmpty) {
+        throw Exception('Não foi possível localizar esse endereço.');
+      }
+
+      _latitude = double.parse(lista.first['lat'] as String);
+      _longitude = double.parse(lista.first['lon'] as String);
+      return;
+    }
+
+    final resultados = await _geocoding.locationFromAddress(endereco)
+        .timeout(const Duration(seconds: 10));
+
+    if (resultados.isEmpty) {
+      throw Exception('Não foi possível localizar esse endereço.');
+    }
+
+    _latitude = resultados.first.latitude;
+    _longitude = resultados.first.longitude;
+  }
+
+  Future<void> _registrarOcorrencia() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_categoria == null) {
+      _mostrarMensagem('Selecione uma categoria.');
+      return;
+    }
+
+    setState(() => _salvando = true);
+
+    try {
+      final usuario = FirebaseAuth.instance.currentUser;
+      if (usuario == null) {
+        throw Exception('Faça login para registrar uma ocorrência.');
+      }
+
+      await _buscarCoordenadasDoEndereco();
+
+      await FirebaseFirestore.instance.collection('occurrences').add({
+        'categoryId': _categoria,
+        'descricao': _descricaoController.text.trim(),
+        'lat': _latitude,
+        'lng': _longitude,
+        'bairro': _bairroController.text.trim(),
+        'userId': usuario.uid,
+        'status': 'registrada',
+        'criadoEm': FieldValue.serverTimestamp(),
+        'atualizadoEm': FieldValue.serverTimestamp(),
+      }).timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
+
+      _formKey.currentState!.reset();
+      _descricaoController.clear();
+      _enderecoController.clear();
+      _bairroController.clear();
+
+      setState(() {
+        _categoria = null;
+        _latitude = null;
+        _longitude = null;
+      });
+
+      _mostrarMensagem('Ocorrência registrada com sucesso!');
+    } catch (e) {
+      _mostrarMensagem(
+        'Não foi possível registrar: '
+        '${e.toString().replaceFirst('Exception: ', '')}',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _salvando = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(22),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 12),
+              const Icon(
+                Icons.add_location_alt_outlined,
+                size: 42,
+                color: AppColors.primary,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Registrar ocorrência',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.dark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Informe um problema urbano para ajudar sua comunidade.',
+                style: TextStyle(color: AppColors.text, height: 1.4),
+              ),
+              const SizedBox(height: 24),
+
+              DropdownButtonFormField<String>(
+                initialValue: _categoria,
+                decoration: const InputDecoration(
+                  labelText: 'Categoria',
+                  border: OutlineInputBorder(),
+                ),
+                items: _categorias.entries
+                    .map(
+                      (categoria) => DropdownMenuItem(
+                        value: categoria.key,
+                        child: Text(categoria.value),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (valor) => setState(() => _categoria = valor),
+                validator: (valor) =>
+                    valor == null ? 'Selecione uma categoria.' : null,
+              ),
+              const SizedBox(height: 16),
+
+              TextFormField(
+                controller: _descricaoController,
+                minLines: 3,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: 'Descrição do problema',
+                  hintText: 'Descreva o que aconteceu e onde...',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+                validator: (valor) {
+                  if (valor == null || valor.trim().isEmpty) {
+                    return 'Descreva a ocorrência.';
+                  }
+                  if (valor.trim().length < 10) {
+                    return 'Digite pelo menos 10 caracteres.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              TextFormField(
+                controller: _enderecoController,
+                onChanged: _aoDigitarEndereco,
+                decoration: InputDecoration(
+                  labelText: 'Endereço',
+                  hintText: 'Comece a digitar o endereço...',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _buscandoSugestoes
+                      ? const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : null,
+                ),
+                validator: (valor) =>
+                    valor == null || valor.trim().isEmpty
+                        ? 'Informe o endereço ou use o GPS.'
+                        : null,
+              ),
+              const SizedBox(height: 16),
+
+              TextFormField(
+                controller: _bairroController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Bairro',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (valor) => valor == null || valor.trim().isEmpty
+                    ? 'Informe o bairro.'
+                    : null,
+              ),
+
+              if (_avisoSugestoes != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: Text(
+                    _avisoSugestoes!,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
+
+              if (_sugestoes.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.withValues(alpha: 0.4)),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final sugestao in _sugestoes)
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.place_outlined,
+                            color: AppColors.primary,
+                          ),
+                          title: Text(sugestao.titulo),
+                          subtitle: sugestao.subtitulo.isEmpty
+                              ? null
+                              : Text(sugestao.subtitulo),
+                          onTap: () => _escolherSugestao(sugestao),
+                        ),
+                    ],
+                  ),
+                ),
+
+              const SizedBox(height: 10),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _buscandoLocalizacao ? null : _usarGPS,
+                  icon: _buscandoLocalizacao
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location),
+                  label: Text(
+                    _buscandoLocalizacao
+                        ? 'Buscando localização...'
+                        : 'Usar localização do celular',
+                  ),
+                ),
+              ),
+
+              if (_latitude != null && _longitude != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Coordenadas: $_latitude, $_longitude',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _salvando ? null : _registrarOcorrencia,
+                  icon: _salvando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send),
+                  label: Text(
+                    _salvando ? 'Registrando...' : 'Registrar ocorrência',
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// COMPONENTE DE TELA
+class SectionPage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  final String message;
+
+  const SectionPage({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 20),
+            Icon(
+              icon,
+              size: 42,
+              color: AppColors.primary,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+                color: AppColors.dark,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              description,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.text,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 30),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.engineering_outlined,
+                    color: AppColors.secondary,
+                    size: 35,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.text,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ERRO DE CONEXÃO COM FIREBASE
+class FirebaseErrorApp extends StatelessWidget {
+  final String error;
+
+  const FirebaseErrorApp({
+    super.key,
+    required this.error,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.cloud_off,
+                  size: 60,
+                  color: Colors.red,
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Não foi possível conectar ao Firebase',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
