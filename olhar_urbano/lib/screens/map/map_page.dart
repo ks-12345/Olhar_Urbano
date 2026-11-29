@@ -208,13 +208,17 @@ class _MapPageState extends State<MapPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
               children: [
                 Icon(icone, color: AppColors.primary, size: 26),
-                const SizedBox(width: 10),
-                Expanded(
+                SizedBox(
+                  width: MediaQuery.sizeOf(context).width - 110,
                   child: Text(
                     titulo,
+                    softWrap: true,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -362,6 +366,7 @@ class _MapPageState extends State<MapPage> {
   }) {
     return DropdownButtonFormField<T>(
       initialValue: value,
+      isExpanded: true,
       decoration: InputDecoration(
         labelText: label,
         isDense: true,
@@ -384,11 +389,14 @@ class _MapPageState extends State<MapPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                runSpacing: 4,
                 children: [
                   const Icon(Icons.map_outlined, color: AppColors.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
+                  SizedBox(
+                    width: MediaQuery.sizeOf(context).width - 120,
                     child: Text(
                       _filtros.isActive
                           ? 'Filtros ativos'

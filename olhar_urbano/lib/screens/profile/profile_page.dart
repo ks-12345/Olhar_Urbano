@@ -334,6 +334,7 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _filtroCategoria,
                 decoration: const InputDecoration(
                   labelText: 'Filtrar por categoria',
@@ -352,6 +353,7 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _filtroStatus,
                 decoration: const InputDecoration(
                   labelText: 'Filtrar por status',
@@ -380,6 +382,7 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<PeriodFilter>(
+                isExpanded: true,
                 initialValue: _filtroPeriodo,
                 decoration: const InputDecoration(
                   labelText: 'Período',

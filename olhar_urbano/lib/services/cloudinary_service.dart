@@ -8,17 +8,17 @@ import 'package:http/http.dart' as http;
 class CloudinaryService {
   CloudinaryService({
     http.Client? client,
-    String cloudName = _defaultCloudName,
-    String uploadPreset = _defaultUploadPreset,
-  })  : _client = client ?? http.Client(),
-        _cloudName = cloudName,
-        _uploadPreset = uploadPreset;
+    this._cloudName = _defaultCloudName,
+    this._uploadPreset = _defaultUploadPreset,
+  }) : _client = client ?? http.Client();
 
   static const int maxBytes = 5 * 1024 * 1024;
-  static const String _defaultCloudName =
-      String.fromEnvironment('CLOUDINARY_CLOUD_NAME');
-  static const String _defaultUploadPreset =
-      String.fromEnvironment('CLOUDINARY_UPLOAD_PRESET');
+  static const String _defaultCloudName = String.fromEnvironment(
+    'CLOUDINARY_CLOUD_NAME',
+  );
+  static const String _defaultUploadPreset = String.fromEnvironment(
+    'CLOUDINARY_UPLOAD_PRESET',
+  );
 
   final http.Client _client;
   final String _cloudName;
@@ -45,26 +45,21 @@ class CloudinaryService {
     void Function(double progresso)? onProgress,
   }) async {
     if (!configurado) {
-      throw StateError(
-        'Envio de fotos indisponível. Configure o Cloudinary.',
-      );
+      throw StateError('Envio de fotos indisponível. Configure o Cloudinary.');
     }
     if (foto.isEmpty || foto.lengthInBytes > maxBytes) {
       throw StateError('A foto deve ter até 5 MB.');
     }
 
-    final multipart = http.MultipartRequest(
-      'POST',
-      Uri.https('api.cloudinary.com', '/v1_1/$_cloudName/image/upload'),
-    )
-      ..fields['upload_preset'] = _uploadPreset
-      ..files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          foto,
-          filename: 'relato.jpg',
-        ),
-      );
+    final multipart =
+        http.MultipartRequest(
+            'POST',
+            Uri.https('api.cloudinary.com', '/v1_1/$_cloudName/image/upload'),
+          )
+          ..fields['upload_preset'] = _uploadPreset
+          ..files.add(
+            http.MultipartFile.fromBytes('file', foto, filename: 'relato.jpg'),
+          );
     final body = multipart.finalize();
     final totalBytes = multipart.contentLength;
     final request = http.StreamedRequest('POST', multipart.url)
@@ -73,11 +68,12 @@ class CloudinaryService {
 
     var sentBytes = 0;
     var lastReportedProgress = 0.0;
-    final responseFuture = _client.send(request).timeout(
+    final responseFuture = _client
+        .send(request)
+        .timeout(
           const Duration(seconds: 60),
-          onTimeout: () => throw TimeoutException(
-            'O envio da foto excedeu o tempo limite.',
-          ),
+          onTimeout: () =>
+              throw TimeoutException('O envio da foto excedeu o tempo limite.'),
         );
     await request.sink
         .addStream(

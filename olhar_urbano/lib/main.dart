@@ -165,6 +165,11 @@ class _MainNavigationState extends State<MainNavigation> {
               return NavigationBar(
                 selectedIndex: selectedIndex,
                 onDestinationSelected: changePage,
+                labelBehavior:
+                    MediaQuery.sizeOf(context).width < 400 ||
+                        MediaQuery.textScalerOf(context).scale(1) > 1.3
+                    ? NavigationDestinationLabelBehavior.alwaysHide
+                    : NavigationDestinationLabelBehavior.onlyShowSelected,
                 backgroundColor: Colors.white,
                 indicatorColor: AppColors.secondary.withValues(alpha: 0.15),
                 destinations: [
@@ -368,14 +373,17 @@ class HomePage extends StatelessWidget {
 
             const SizedBox(height: 15),
 
-            GridView.count(
-              crossAxisCount: 2,
+            GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.35,
-              children: [
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 360,
+                mainAxisExtent: 125 * MediaQuery.textScalerOf(context).scale(1),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: 4,
+              itemBuilder: (context, index) => [
                 QuickAccessCard(
                   icon: Icons.map_outlined,
                   title: 'Mapa urbano',
@@ -400,7 +408,7 @@ class HomePage extends StatelessWidget {
                   subtitle: 'Seus dados e histórico',
                   onTap: () => onNavigate(4),
                 ),
-              ],
+              ][index],
             ),
 
             const SizedBox(height: 28),
@@ -604,8 +612,7 @@ class ReportPage extends StatefulWidget {
   final CloudinaryService cloudinaryService;
   final OccurrenceService occurrenceService;
   final Future<GeoPoint> Function(String address)? addressGeocoder;
-  final Future<String?> Function(double lat, double lng)?
-      neighborhoodGeocoder;
+  final Future<String?> Function(double lat, double lng)? neighborhoodGeocoder;
 
   @override
   State<ReportPage> createState() => _ReportPageState();
@@ -1075,7 +1082,9 @@ class _ReportPageState extends State<ReportPage> {
     });
     final response = await http.get(uri).timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      throw Exception('Falha ao identificar o bairro (${response.statusCode}).');
+      throw Exception(
+        'Falha ao identificar o bairro (${response.statusCode}).',
+      );
     }
 
     final result = jsonDecode(response.body);
@@ -1107,7 +1116,9 @@ class _ReportPageState extends State<ReportPage> {
       _bairroController.text = bairro.trim();
       setState(() {});
     } catch (error, stackTrace) {
-      debugPrint('Falha ao identificar bairro por coordenadas: $error\n$stackTrace');
+      debugPrint(
+        'Falha ao identificar bairro por coordenadas: $error\n$stackTrace',
+      );
     }
   }
 
@@ -1356,6 +1367,7 @@ class _ReportPageState extends State<ReportPage> {
 
               DropdownButtonFormField<String>(
                 initialValue: _categoria,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Categoria',
                   border: OutlineInputBorder(),
@@ -1375,6 +1387,7 @@ class _ReportPageState extends State<ReportPage> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _impacto,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Impacto percebido',
                   border: OutlineInputBorder(),
@@ -1493,17 +1506,20 @@ class _ReportPageState extends State<ReportPage> {
                   child: Column(
                     children: [
                       for (final sugestao in _sugestoes)
-                        ListTile(
-                          dense: true,
-                          leading: const Icon(
-                            Icons.place_outlined,
-                            color: AppColors.primary,
+                        Material(
+                          color: Colors.white,
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.place_outlined,
+                              color: AppColors.primary,
+                            ),
+                            title: Text(sugestao.titulo),
+                            subtitle: sugestao.subtitulo.isEmpty
+                                ? null
+                                : Text(sugestao.subtitulo),
+                            onTap: () => _escolherSugestao(sugestao),
                           ),
-                          title: Text(sugestao.titulo),
-                          subtitle: sugestao.subtitulo.isEmpty
-                              ? null
-                              : Text(sugestao.subtitulo),
-                          onTap: () => _escolherSugestao(sugestao),
                         ),
                     ],
                   ),
@@ -1568,7 +1584,8 @@ class _ReportPageState extends State<ReportPage> {
                     ),
                   ),
                 ),
-                Row(
+                Wrap(
+                  spacing: 8,
                   children: [
                     TextButton.icon(
                       onPressed: _salvando ? null : _escolherFoto,

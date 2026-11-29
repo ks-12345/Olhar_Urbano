@@ -2,8 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/firestore_collections.dart';
 
 class NotificationService {
-  NotificationService({required FirebaseFirestore firestore})
-      : _firestore = firestore;
+  NotificationService({required this._firestore});
 
   final FirebaseFirestore _firestore;
 
