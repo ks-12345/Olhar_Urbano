@@ -10,6 +10,7 @@ class Occurrence {
   final String categoryId;
   final String descricao;
   final String? photoUrl;
+  final String? impacto;
   final double lat;
   final double lng;
   final String bairro;
@@ -18,6 +19,7 @@ class Occurrence {
   final DateTime? previsaoResolucao;
   final DateTime? criadoEm;
   final DateTime? atualizadoEm;
+  final int apoiosCount;
 
   const Occurrence({
     required this.id,
@@ -25,6 +27,7 @@ class Occurrence {
     required this.categoryId,
     required this.descricao,
     required this.photoUrl,
+    required this.impacto,
     required this.lat,
     required this.lng,
     required this.bairro,
@@ -33,9 +36,11 @@ class Occurrence {
     required this.previsaoResolucao,
     required this.criadoEm,
     required this.atualizadoEm,
+    required this.apoiosCount,
   });
 
   String get categoryName => rotuloCategoria(categoryId);
+  bool get isPositive => categoryId == 'pontos_positivos';
   bool get temLocalizacao => lat != 0 || lng != 0;
 
   factory Occurrence.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -46,6 +51,7 @@ class Occurrence {
       categoryId: (data['categoryId'] as String?) ?? '',
       descricao: (data['descricao'] as String?) ?? '',
       photoUrl: data['photoUrl'] as String?,
+      impacto: data['impacto'] as String?,
       lat: lerDouble(data['lat']) ?? 0,
       lng: lerDouble(data['lng']) ?? 0,
       bairro: (data['bairro'] as String?) ?? '',
@@ -54,6 +60,7 @@ class Occurrence {
       previsaoResolucao: lerData(data['previsaoResolucao']),
       criadoEm: lerData(data['criadoEm']),
       atualizadoEm: lerData(data['atualizadoEm']),
+      apoiosCount: (data['apoiosCount'] as num?)?.toInt() ?? 0,
     );
   }
 }
