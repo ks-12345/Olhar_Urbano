@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:http/http.dart' as http;
@@ -10,13 +11,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
+import 'services/cloudinary_service.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/map/map_page.dart';
 import 'screens/profile/profile_page.dart';
 import 'screens/works/works_page.dart';
+import 'services/notification_service.dart';
 import 'theme/app_colors.dart';
 
 Future<void> main() async {
@@ -130,7 +134,10 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(onNavigate: changePage),
-      MapPage(firestore: widget.firestore),
+      MapPage(
+        firebaseAuth: widget.firebaseAuth,
+        firestore: widget.firestore,
+      ),
       ReportPage(
         firebaseAuth: widget.firebaseAuth,
         firestore: widget.firestore,
@@ -152,39 +159,82 @@ class _MainNavigationState extends State<MainNavigation> {
         index: selectedIndex,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: changePage,
-        backgroundColor: Colors.white,
-        indicatorColor: AppColors.secondary.withValues(alpha: 0.15),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Início',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map),
-            label: 'Mapa',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
-            label: 'Registrar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.construction_outlined),
-            selectedIcon: Icon(Icons.construction),
-            label: 'Obras',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Perfil',
-          ),
-        ],
+      bottomNavigationBar: StreamBuilder<User?>(
+        stream: widget.firebaseAuth.authStateChanges(),
+        builder: (context, authSnapshot) {
+          final user = authSnapshot.data;
+          final notificationCount = user == null
+              ? const Stream<int>.empty()
+              : NotificationService(firestore: widget.firestore)
+                  .unreadCountFor(user.uid);
+          return StreamBuilder<int>(
+            stream: notificationCount,
+            builder: (context, countSnapshot) {
+              final badge = countSnapshot.data ?? 0;
+              return NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: changePage,
+                backgroundColor: Colors.white,
+                indicatorColor: AppColors.secondary.withValues(alpha: 0.15),
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: 'Início',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.map_outlined),
+                    selectedIcon: Icon(Icons.map),
+                    label: 'Mapa',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.add_circle_outline),
+                    selectedIcon: Icon(Icons.add_circle),
+                    label: 'Registrar',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.construction_outlined),
+                    selectedIcon: Icon(Icons.construction),
+                    label: 'Obras',
+                  ),
+                  NavigationDestination(
+                    icon: _navigationProfileIcon(
+                      badge,
+                      selected: false,
+                      hasError: countSnapshot.hasError,
+                    ),
+                    selectedIcon: _navigationProfileIcon(
+                      badge,
+                      selected: true,
+                      hasError: countSnapshot.hasError,
+                    ),
+                    label: 'Perfil',
+                  ),
+                ],
+              );
+            },
+          );
+        },
       ),
+    );
+  }
+
+  Widget _navigationProfileIcon(
+    int count, {
+    required bool selected,
+    required bool hasError,
+  }) {
+    final icon = Icon(selected ? Icons.person : Icons.person_outline);
+    if (hasError) {
+      return Tooltip(
+        message: 'Não foi possível carregar o contador de notificações.',
+        child: icon,
+      );
+    }
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text('$count'),
+      child: icon,
     );
   }
 }
@@ -612,11 +662,14 @@ class ReportPage extends StatefulWidget {
     super.key,
     FirebaseAuth? firebaseAuth,
     FirebaseFirestore? firestore,
+    CloudinaryService? cloudinaryService,
   })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        firestore = firestore ?? FirebaseFirestore.instance;
+        firestore = firestore ?? FirebaseFirestore.instance,
+        cloudinaryService = cloudinaryService ?? CloudinaryService();
 
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
+  final CloudinaryService cloudinaryService;
 
   @override
   State<ReportPage> createState() => _ReportPageState();
@@ -649,6 +702,10 @@ class _ReportPageState extends State<ReportPage> {
     return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
   }
   bool _salvando = false;
+  bool _enviandoFoto = false;
+  double _progressoUpload = 0;
+  Uint8List? _foto;
+  String? _impacto;
 
   final Map<String, String> _categorias = const {
     'acessibilidade': 'Acessibilidade',
@@ -1053,6 +1110,10 @@ class _ReportPageState extends State<ReportPage> {
       _mostrarMensagem('Selecione uma categoria.');
       return;
     }
+    if (_impacto == null) {
+      _mostrarMensagem('Selecione o impacto percebido.');
+      return;
+    }
 
     setState(() => _salvando = true);
 
@@ -1064,6 +1125,21 @@ class _ReportPageState extends State<ReportPage> {
 
       await _buscarCoordenadasDoEndereco();
 
+      String? photoUrl;
+      if (_foto != null) {
+        setState(() {
+          _enviandoFoto = true;
+          _progressoUpload = 0;
+        });
+        photoUrl = await widget.cloudinaryService.enviar(
+          _foto!,
+          onProgress: (progress) {
+            if (mounted) setState(() => _progressoUpload = progress);
+          },
+        );
+        if (mounted) setState(() => _enviandoFoto = false);
+      }
+
       await widget.firestore.collection('occurrences').add({
         'categoryId': _categoria,
         'descricao': _descricaoController.text.trim(),
@@ -1073,6 +1149,9 @@ class _ReportPageState extends State<ReportPage> {
         'userId': usuario.uid,
         'status': 'registrada',
         'visivel': true,
+        'impacto': _impacto,
+        'apoiosCount': 0,
+        if (photoUrl != null) 'photoUrl': photoUrl,
         'criadoEm': FieldValue.serverTimestamp(),
         'atualizadoEm': FieldValue.serverTimestamp(),
       }).timeout(const Duration(seconds: 15));
@@ -1088,6 +1167,8 @@ class _ReportPageState extends State<ReportPage> {
         _categoria = null;
         _latitude = null;
         _longitude = null;
+        _foto = null;
+        _impacto = null;
       });
 
       _mostrarMensagem('Ocorrência registrada com sucesso!');
@@ -1098,9 +1179,51 @@ class _ReportPageState extends State<ReportPage> {
       );
     } finally {
       if (mounted) {
-        setState(() => _salvando = false);
+        setState(() {
+          _salvando = false;
+          _enviandoFoto = false;
+        });
       }
     }
+  }
+
+  Future<void> _selecionarFoto(ImageSource source) async {
+    if (!widget.cloudinaryService.configurado) {
+      _mostrarMensagem(
+        'O envio de fotos ainda não está configurado. Você pode registrar '
+        'a ocorrência sem foto.',
+      );
+      return;
+    }
+    try {
+      final arquivo = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1920,
+        maxHeight: 1080,
+        imageQuality: 85,
+      );
+      if (arquivo == null) return;
+      final foto = await widget.cloudinaryService
+          .comprimir(await arquivo.readAsBytes());
+      if (mounted) setState(() => _foto = foto);
+    } on StateError catch (error) {
+      _mostrarMensagem(error.message);
+    } catch (_) {
+      _mostrarMensagem('Não foi possível preparar a foto. Tente novamente.');
+    }
+  }
+
+  Future<void> _escolherFoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(children: [
+          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Usar câmera'), onTap: () => Navigator.pop(context, ImageSource.camera)),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Escolher da galeria'), onTap: () => Navigator.pop(context, ImageSource.gallery)),
+        ]),
+      ),
+    );
+    if (source != null) await _selecionarFoto(source);
   }
 
   @override
@@ -1120,9 +1243,11 @@ class _ReportPageState extends State<ReportPage> {
                 color: AppColors.primary,
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Registrar ocorrência',
-                style: TextStyle(
+              Text(
+                _categoria == 'pontos_positivos'
+                    ? 'Registrar ponto positivo'
+                    : 'Registrar ocorrência',
+                style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.bold,
                   color: AppColors.dark,
@@ -1130,14 +1255,25 @@ class _ReportPageState extends State<ReportPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Informe um problema urbano para ajudar sua comunidade.',
+                'Informe um problema ou ponto positivo para ajudar sua comunidade.',
                 style: TextStyle(color: AppColors.text, height: 1.4),
               ),
               const SizedBox(height: 24),
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text(
+                    'Relatos e apoios da comunidade não equivalem a uma '
+                    'verificação oficial.',
+                    style: TextStyle(color: AppColors.text, height: 1.4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
                 initialValue: _categoria,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Categoria',
                   border: OutlineInputBorder(),
                 ),
@@ -1154,14 +1290,41 @@ class _ReportPageState extends State<ReportPage> {
                     valor == null ? 'Selecione uma categoria.' : null,
               ),
               const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _impacto,
+                decoration: const InputDecoration(
+                  labelText: 'Impacto percebido',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'baixo', child: Text('Baixo')),
+                  DropdownMenuItem(value: 'medio', child: Text('Médio')),
+                  DropdownMenuItem(value: 'alto', child: Text('Alto')),
+                ],
+                onChanged: (value) => setState(() => _impacto = value),
+                validator: (value) =>
+                    value == null ? 'Selecione o impacto percebido.' : null,
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'É uma percepção da comunidade e não substitui análise técnica.',
+                  style: TextStyle(fontSize: 12, color: AppColors.text),
+                ),
+              ),
+              const SizedBox(height: 16),
 
               TextFormField(
                 controller: _descricaoController,
                 minLines: 3,
                 maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'Descrição do problema',
-                  hintText: 'Descreva o que aconteceu e onde...',
+                decoration: InputDecoration(
+                  labelText: _categoria == 'pontos_positivos'
+                      ? 'Descrição do ponto positivo'
+                      : 'Descrição do problema',
+                  hintText: _categoria == 'pontos_positivos'
+                      ? 'Descreva o que torna este local positivo...'
+                      : 'Descreva o que aconteceu e onde...',
                   border: OutlineInputBorder(),
                   alignLabelWithHint: true,
                 ),
@@ -1278,6 +1441,63 @@ class _ReportPageState extends State<ReportPage> {
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
+
+              const SizedBox(height: 16),
+              if (!widget.cloudinaryService.configurado)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Fotos ainda indisponíveis. O relato pode ser enviado '
+                    'sem foto enquanto o serviço não for configurado.',
+                    style: TextStyle(color: Colors.deepOrange),
+                  ),
+                ),
+              if (_foto == null)
+                OutlinedButton.icon(
+                  onPressed: _salvando ? null : _escolherFoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('Adicionar uma foto (opcional)'),
+                )
+              else ...[
+                Semantics(
+                  label: 'Prévia da foto anexada ao relato',
+                  image: true,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(
+                      _foto!,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: _salvando ? null : _escolherFoto,
+                      icon: const Icon(Icons.swap_horiz),
+                      label: const Text('Trocar foto'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _salvando
+                          ? null
+                          : () => setState(() => _foto = null),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Remover'),
+                    ),
+                  ],
+                ),
+              ],
+              if (_enviandoFoto) ...[
+                LinearProgressIndicator(value: _progressoUpload),
+                const SizedBox(height: 6),
+                Text(
+                  'Enviando foto ${(100 * _progressoUpload).round()}%',
+                  style: const TextStyle(fontSize: 12, color: AppColors.text),
+                ),
+              ],
+              const SizedBox(height: 16),
 
               const SizedBox(height: 24),
               SizedBox(

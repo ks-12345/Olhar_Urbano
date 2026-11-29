@@ -43,6 +43,8 @@ dependencies:
   http: ^1.2.2
   flutter_map: ^8.0.0
   latlong2: ^0.9.1
+  image_picker: ^1.2.4
+  flutter_image_compress: ^2.5.1
 
 dev_dependencies:
   flutter_test:
