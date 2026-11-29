@@ -1,5 +1,5 @@
 ## HANDOFF: Etapa 2 concluída (validações pendentes)
-**Data/hora e último commit de implementação:** 29/11/2026, `50a3615 feat: informar uso e privacidade no cadastro`. O handoff será registrado em seguida no commit `docs: handoff etapa 2`.
+**Data/hora e último commit de implementação:** 29/11/2026, `50a3615 feat: informar uso e privacidade no cadastro`. O handoff foi persistido em commit separado `docs: handoff etapa 2`.
 
 ### 1. Progresso
 
