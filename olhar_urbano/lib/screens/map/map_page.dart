@@ -14,15 +14,13 @@ import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
 import '../../utils/occurrence_filters.dart';
 import '../../utils/firestore_collections.dart';
+import '../../widgets/occurrence_report_button.dart';
 
 // MAPA URBANO (OpenStreetMap, sem chave de API)
 class MapPage extends StatefulWidget {
-  MapPage({
-    super.key,
-    FirebaseAuth? firebaseAuth,
-    FirebaseFirestore? firestore,
-  })  : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        firestore = firestore ?? FirebaseFirestore.instance;
+  MapPage({super.key, FirebaseAuth? firebaseAuth, FirebaseFirestore? firestore})
+    : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+      firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
@@ -44,8 +42,10 @@ class _MapPageState extends State<MapPage> {
           .orderBy('criadoEm', descending: true)
           .limit(500)
           .snapshots();
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _obrasStream =
-      widget.firestore.collection(FirestoreCollections.works).snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _obrasStream = widget
+      .firestore
+      .collection(FirestoreCollections.works)
+      .snapshots();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _roadBlocksStream =
       widget.firestore.collection(FirestoreCollections.roadBlocks).snapshots();
 
@@ -63,26 +63,25 @@ class _MapPageState extends State<MapPage> {
   List<RoadBlock> _interdicoes = [];
 
   OccurrenceFilters get _filtros => OccurrenceFilters(
-        categoryId: _filtroCategoria,
-        status: _filtroStatus,
-        bairro: _bairroFiltroController.text,
-        period: _filtroPeriodo,
-      );
+    categoryId: _filtroCategoria,
+    status: _filtroStatus,
+    bairro: _bairroFiltroController.text,
+    period: _filtroPeriodo,
+  );
 
-  List<Occurrence> get _ocorrenciasFiltradas =>
-      _filtros.apply(_ocorrencias);
+  List<Occurrence> get _ocorrenciasFiltradas => _filtros.apply(_ocorrencias);
 
   List<LatLng> get _pontos => [
-        if (_mostrarOcorrencias)
-          for (final o in _ocorrenciasFiltradas.where((o) => o.temLocalizacao))
-            LatLng(o.lat, o.lng),
-        if (_mostrarObras)
-          for (final w in _obras.where((w) => w.temLocalizacao))
-            LatLng(w.lat, w.lng),
-        if (_mostrarInterdicoes)
-          for (final r in _interdicoes.where((r) => r.temLocalizacao))
-            LatLng(r.lat!, r.lng!),
-      ];
+    if (_mostrarOcorrencias)
+      for (final o in _ocorrenciasFiltradas.where((o) => o.temLocalizacao))
+        LatLng(o.lat, o.lng),
+    if (_mostrarObras)
+      for (final w in _obras.where((w) => w.temLocalizacao))
+        LatLng(w.lat, w.lng),
+    if (_mostrarInterdicoes)
+      for (final r in _interdicoes.where((r) => r.temLocalizacao))
+        LatLng(r.lat!, r.lng!),
+  ];
 
   @override
   void dispose() {
@@ -203,129 +202,138 @@ class _MapPageState extends State<MapPage> {
       isScrollControlled: true,
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                Icon(icone, color: AppColors.primary, size: 26),
-                SizedBox(
-                  width: MediaQuery.sizeOf(context).width - 110,
-                  child: Text(
-                    titulo,
-                    softWrap: true,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.dark,
-                    ),
-                  ),
-                ),
-                StatusChip(status: status),
-              ],
-            ),
-            if (endereco.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
                 children: [
-                  const Icon(Icons.place_outlined,
-                      size: 18, color: Colors.grey),
-                  const SizedBox(width: 6),
-                  Expanded(
+                  Icon(icone, color: AppColors.primary, size: 26),
+                  SizedBox(
+                    width: MediaQuery.sizeOf(context).width - 110,
                     child: Text(
-                      endereco,
-                      style: const TextStyle(color: AppColors.text),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (descricao.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                descricao,
-                style: const TextStyle(color: AppColors.text, height: 1.4),
-              ),
-            ],
-            if (isPositive) ...[
-              const SizedBox(height: 12),
-              const Chip(
-                avatar: Icon(Icons.thumb_up_alt_outlined, size: 18),
-                label: Text('Ponto positivo'),
-              ),
-            ],
-            if (impacto != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Impacto percebido: ${_rotuloImpacto(impacto)}',
-                style: const TextStyle(color: AppColors.text),
-              ),
-            ],
-            if (photoUrl != null) ...[
-              const SizedBox(height: 14),
-              Semantics(
-                label: isPositive
-                    ? 'Foto do ponto positivo'
-                    : 'Foto da ocorrência',
-                image: true,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    photoUrl,
-                    width: double.infinity,
-                    height: 210,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return const SizedBox(
-                        height: 210,
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    },
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox(
-                      height: 100,
-                      child: Center(
-                        child: Text('Não foi possível carregar a foto.'),
+                      titulo,
+                      softWrap: true,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.dark,
                       ),
                     ),
                   ),
+                  StatusChip(status: status),
+                ],
+              ),
+              if (endereco.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.place_outlined,
+                      size: 18,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        endereco,
+                        style: const TextStyle(color: AppColors.text),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-            if (occurrenceId != null && apoiosCount != null) ...[
-              const SizedBox(height: 16),
-              _BotaoApoiar(
-                occurrenceId: occurrenceId,
-                apoiosCount: apoiosCount,
-                firebaseAuth: widget.firebaseAuth,
-                firestore: widget.firestore,
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Relatos e apoios da comunidade não equivalem a uma '
-                  'verificação oficial.',
-                  style: TextStyle(fontSize: 12, color: AppColors.text),
-                ),
-              ),
-            ],
-            if (rodape != null) ...[
-              const SizedBox(height: 14),
-              Text(
-                rodape,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
               ],
-            ),
+              if (descricao.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  descricao,
+                  style: const TextStyle(color: AppColors.text, height: 1.4),
+                ),
+              ],
+              if (isPositive) ...[
+                const SizedBox(height: 12),
+                const Chip(
+                  avatar: Icon(Icons.thumb_up_alt_outlined, size: 18),
+                  label: Text('Ponto positivo'),
+                ),
+              ],
+              if (impacto != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Impacto percebido: ${_rotuloImpacto(impacto)}',
+                  style: const TextStyle(color: AppColors.text),
+                ),
+              ],
+              if (photoUrl != null) ...[
+                const SizedBox(height: 14),
+                Semantics(
+                  label: isPositive
+                      ? 'Foto do ponto positivo'
+                      : 'Foto da ocorrência',
+                  image: true,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      photoUrl,
+                      width: double.infinity,
+                      height: 210,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const SizedBox(
+                          height: 210,
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox(
+                            height: 100,
+                            child: Center(
+                              child: Text('Não foi possível carregar a foto.'),
+                            ),
+                          ),
+                    ),
+                  ),
+                ),
+              ],
+              if (occurrenceId != null && apoiosCount != null) ...[
+                const SizedBox(height: 16),
+                _BotaoApoiar(
+                  occurrenceId: occurrenceId,
+                  apoiosCount: apoiosCount,
+                  firebaseAuth: widget.firebaseAuth,
+                  firestore: widget.firestore,
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Relatos e apoios da comunidade não equivalem a uma '
+                    'verificação oficial.',
+                    style: TextStyle(fontSize: 12, color: AppColors.text),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OccurrenceReportButton(
+                  occurrenceId: occurrenceId,
+                  firebaseAuth: widget.firebaseAuth,
+                  firestore: widget.firestore,
+                ),
+              ],
+              if (rodape != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  rodape,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ],
           ),
+        ),
       ),
     );
   }
@@ -334,7 +342,8 @@ class _MapPageState extends State<MapPage> {
     final active = <String>[
       if (_filtroCategoria != null)
         'Categoria: ${_categorias[_filtroCategoria] ?? _filtroCategoria}',
-      if (_filtroStatus != null) 'Status: ${_filtroStatus!.replaceAll('_', ' ')}',
+      if (_filtroStatus != null)
+        'Status: ${_filtroStatus!.replaceAll('_', ' ')}',
       if (_bairroFiltroController.text.trim().isNotEmpty)
         'Bairro: ${_bairroFiltroController.text.trim()}',
       if (_filtroPeriodo == PeriodFilter.last7Days) 'Últimos 7 dias',
@@ -421,9 +430,7 @@ class _MapPageState extends State<MapPage> {
                     onPressed: () =>
                         setState(() => _expandirFiltros = !_expandirFiltros),
                     icon: Icon(
-                      _expandirFiltros
-                          ? Icons.expand_less
-                          : Icons.filter_list,
+                      _expandirFiltros ? Icons.expand_less : Icons.filter_list,
                     ),
                   ),
                   if (carregando)
@@ -438,7 +445,9 @@ class _MapPageState extends State<MapPage> {
                 spacing: 6,
                 children: [
                   FilterChip(
-                    label: Text('Ocorrências (${_ocorrenciasFiltradas.length})'),
+                    label: Text(
+                      'Ocorrências (${_ocorrenciasFiltradas.length})',
+                    ),
                     selected: _mostrarOcorrencias,
                     onSelected: (value) =>
                         setState(() => _mostrarOcorrencias = value),
@@ -462,10 +471,7 @@ class _MapPageState extends State<MapPage> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
                     _filtrosAtivosLabel(),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.text,
-                    ),
+                    style: const TextStyle(fontSize: 12, color: AppColors.text),
                   ),
                 ),
               if (_expandirFiltros) ...[
@@ -552,7 +558,9 @@ class _MapPageState extends State<MapPage> {
                 _ocorrencias = (snapOcorrencias.data?.docs ?? [])
                     .map(Occurrence.fromDoc)
                     .toList();
-                _obras = (snapObras.data?.docs ?? []).map(Work.fromDoc).toList();
+                _obras = (snapObras.data?.docs ?? [])
+                    .map(Work.fromDoc)
+                    .toList();
                 _interdicoes = (snapRoadBlocks.data?.docs ?? [])
                     .map(RoadBlock.fromDoc)
                     .toList();
@@ -566,8 +574,8 @@ class _MapPageState extends State<MapPage> {
                         cor: o.isPositive
                             ? const Color(0xFF2E8B57)
                             : grupoStatus(o.status) == 'resolvida'
-                                ? AppColors.primary
-                                : const Color(0xFFD9534F),
+                            ? AppColors.primary
+                            : const Color(0xFFD9534F),
                         icone: o.isPositive
                             ? Icons.thumb_up_alt
                             : iconeCategoria(o.categoryId),
@@ -591,14 +599,15 @@ class _MapPageState extends State<MapPage> {
                       ),
                 ];
 
-                final erro = snapOcorrencias.hasError ||
+                final erro =
+                    snapOcorrencias.hasError ||
                     snapObras.hasError ||
                     snapRoadBlocks.hasError;
                 final carregando =
-                    snapOcorrencias.connectionState == ConnectionState.waiting ||
-                        snapObras.connectionState == ConnectionState.waiting ||
-                        snapRoadBlocks.connectionState ==
-                            ConnectionState.waiting;
+                    snapOcorrencias.connectionState ==
+                        ConnectionState.waiting ||
+                    snapObras.connectionState == ConnectionState.waiting ||
+                    snapRoadBlocks.connectionState == ConnectionState.waiting;
 
                 return Stack(
                   children: [
@@ -695,11 +704,11 @@ class _MapPageState extends State<MapPage> {
 }
 
 String _rotuloImpacto(String impacto) => switch (impacto) {
-      'baixo' => 'Baixo',
-      'medio' => 'Médio',
-      'alto' => 'Alto',
-      _ => impacto,
-    };
+  'baixo' => 'Baixo',
+  'medio' => 'Médio',
+  'alto' => 'Alto',
+  _ => impacto,
+};
 
 class _BotaoApoiar extends StatefulWidget {
   const _BotaoApoiar({
@@ -742,19 +751,16 @@ class _BotaoApoiarState extends State<_BotaoApoiar> {
 
     setState(() => _enviando = true);
     try {
-      await SupportService(firestore: widget.firestore).apoiar(
-        occurrenceId: widget.occurrenceId,
-        userId: user.uid,
-      );
+      await SupportService(firestore: widget.firestore)
+          .apoiar(occurrenceId: widget.occurrenceId, userId: user.uid);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Seu apoio foi registrado.')),
       );
     } on StateError catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -778,9 +784,7 @@ class _BotaoApoiarState extends State<_BotaoApoiar> {
             )
           : const Icon(Icons.thumb_up_alt_outlined),
       label: Text(
-        _enviando
-            ? 'Registrando apoio...'
-            : 'Apoiar (${widget.apoiosCount})',
+        _enviando ? 'Registrando apoio...' : 'Apoiar (${widget.apoiosCount})',
       ),
     );
     if (userId == null) return SizedBox(width: double.infinity, child: button);

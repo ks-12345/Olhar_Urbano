@@ -34,6 +34,10 @@ service cloud.firestore {
       return status in ['registrada', 'em_analise', 'em_andamento', 'resolvida'];
     }
 
+    function isValidModerationStatus(status) {
+      return status in ['normal', 'ocultada', 'spam', 'duplicidade'];
+    }
+
     function validUser(data) {
       return data.keys().hasAll(['nome', 'email', 'role', 'criadoEm'])
         && data.keys().hasOnly(['nome', 'email', 'role', 'fcmToken', 'criadoEm'])
@@ -52,7 +56,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'userId', 'categoryId', 'descricao', 'photoUrl', 'lat', 'lng',
           'bairro', 'status', 'visivel', 'previsaoResolucao', 'criadoEm',
-          'atualizadoEm', 'impacto', 'apoiosCount'
+          'atualizadoEm', 'impacto', 'apoiosCount', 'moderationStatus',
+          'lastAuditLogId'
         ])
         && data.userId is string
         && data.categoryId is string && data.categoryId.size() > 0
@@ -67,12 +72,88 @@ service cloud.firestore {
           || data.impacto in ['baixo', 'medio', 'alto'])
         && (!('apoiosCount' in data)
           || (data.apoiosCount is int && data.apoiosCount >= 0))
+        && (!('moderationStatus' in data)
+          || (isValidModerationStatus(data.moderationStatus)
+            && ((data.moderationStatus == 'normal' && data.visivel)
+              || (data.moderationStatus != 'normal' && !data.visivel))))
+        && (!('lastAuditLogId' in data) || data.lastAuditLogId is string)
         && data.criadoEm is timestamp && data.atualizadoEm is timestamp
         && (!('photoUrl' in data)
           || (data.photoUrl is string
             && data.photoUrl.size() <= 2048
             && data.photoUrl.matches('https://res\\.cloudinary\\.com/[^\\s]+')))
         && (!('previsaoResolucao' in data) || data.previsaoResolucao is timestamp);
+    }
+
+    function validReport(data) {
+      return data.keys().hasAll([
+          'occurrenceId', 'reporterId', 'motivo', 'status', 'criadoEm'
+        ])
+        && data.keys().hasOnly([
+          'occurrenceId', 'reporterId', 'motivo', 'status', 'criadoEm'
+        ])
+        && data.occurrenceId is string && data.occurrenceId.size() > 0
+        && data.reporterId is string && data.reporterId.size() > 0
+        && data.motivo is string && data.motivo.size() >= 10
+          && data.motivo.size() <= 1000
+        && data.status in ['pendente', 'analisada', 'descartada']
+        && data.criadoEm is timestamp;
+    }
+
+    function validAuditLog(data) {
+      return data.keys().hasAll([
+          'actorId', 'action', 'targetCollection', 'targetId', 'criadoEm',
+          'before', 'after'
+        ])
+        && data.keys().hasOnly([
+          'actorId', 'action', 'targetCollection', 'targetId', 'criadoEm',
+          'before', 'after'
+        ])
+        && data.actorId is string
+        && data.action in [
+          'status_alterado', 'ocorrencia_ocultada', 'ocorrencia_restaurada',
+          'ocorrencia_spam', 'ocorrencia_duplicidade'
+        ]
+        && data.targetCollection == 'occurrences'
+        && data.targetId is string && data.targetId.size() > 0
+        && data.criadoEm is timestamp
+        && data.before is map && data.after is map
+        && data.before.keys().hasAll(['status', 'visivel', 'moderationStatus'])
+        && data.before.keys().hasOnly(['status', 'visivel', 'moderationStatus'])
+        && data.after.keys().hasAll(['status', 'visivel', 'moderationStatus'])
+        && data.after.keys().hasOnly(['status', 'visivel', 'moderationStatus'])
+        && isValidOccurrenceStatus(data.before.status)
+        && isValidOccurrenceStatus(data.after.status)
+        && data.before.visivel is bool && data.after.visivel is bool
+        && isValidModerationStatus(data.before.moderationStatus)
+        && isValidModerationStatus(data.after.moderationStatus);
+    }
+
+    function validAuditAction(data) {
+      return (data.action == 'status_alterado'
+          && data.before.status != data.after.status
+          && data.before.visivel == data.after.visivel
+          && data.before.moderationStatus == data.after.moderationStatus)
+        || (data.action == 'ocorrencia_ocultada'
+          && data.before.visivel
+          && !data.after.visivel
+          && data.before.status == data.after.status
+          && data.after.moderationStatus == 'ocultada')
+        || (data.action == 'ocorrencia_restaurada'
+          && !data.before.visivel
+          && data.after.visivel
+          && data.before.status == data.after.status
+          && data.after.moderationStatus == 'normal')
+        || (data.action == 'ocorrencia_spam'
+          && data.before.moderationStatus != 'spam'
+          && !data.after.visivel
+          && data.before.status == data.after.status
+          && data.after.moderationStatus == 'spam')
+        || (data.action == 'ocorrencia_duplicidade'
+          && data.before.moderationStatus != 'duplicidade'
+          && !data.after.visivel
+          && data.before.status == data.after.status
+          && data.after.moderationStatus == 'duplicidade');
     }
 
     function validRoadBlock(data) {
@@ -155,6 +236,7 @@ service cloud.firestore {
         && request.resource.data.visivel == true
         && request.resource.data.impacto in ['baixo', 'medio', 'alto']
         && request.resource.data.apoiosCount == 0
+        && !('lastAuditLogId' in request.resource.data)
         && !('previsaoResolucao' in request.resource.data);
       allow update: if validOccurrence(request.resource.data) && (
         (signedIn() && resource.data.userId == request.auth.uid
@@ -174,7 +256,35 @@ service cloud.firestore {
             == id)
         || (isManager()
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'visivel', 'previsaoResolucao', 'atualizadoEm']))
+            .hasOnly([
+              'status', 'visivel', 'previsaoResolucao', 'atualizadoEm',
+              'moderationStatus', 'lastAuditLogId'
+            ])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasAll(['atualizadoEm', 'lastAuditLogId'])
+          && request.resource.data.lastAuditLogId is string
+          && request.resource.data.lastAuditLogId
+            != resource.data.get('lastAuditLogId', '')
+          && existsAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId))
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.actorId
+            == request.auth.uid
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.targetCollection
+            == 'occurrences'
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.targetId
+            == id
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.before.status
+            == resource.data.status
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.before.visivel
+            == resource.data.visivel
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.before.moderationStatus
+            == resource.data.get('moderationStatus', 'normal')
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.status
+            == request.resource.data.status
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.visivel
+            == request.resource.data.visivel
+          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.moderationStatus
+            == request.resource.data.get('moderationStatus', 'normal')
+          && validAuditAction(getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data))
       );
       allow delete: if isAdmin();
     }
@@ -236,20 +346,44 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /reports/{reportId} {
+      allow read: if signedIn()
+        && (resource.data.reporterId == request.auth.uid || isManager());
+      allow create: if signedIn() && validReport(request.resource.data)
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'pendente'
+        && reportId == request.resource.data.occurrenceId + '_' + request.auth.uid
+        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId))
+        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.visivel == true
+        && !exists(/databases/$(database)/documents/reports/$(reportId));
+      allow update: if isManager() && validReport(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && resource.data.status == 'pendente'
+        && request.resource.data.status in ['analisada', 'descartada'];
+      allow delete: if false;
+    }
+
     match /audit_logs/{id} {
       allow read: if isManager();
-      allow create: if isManager()
-        && request.resource.data.keys().hasAll([
-          'actorId', 'action', 'targetCollection', 'targetId', 'criadoEm'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'actorId', 'action', 'targetCollection', 'targetId', 'criadoEm'
-        ])
+      allow create: if isManager() && validAuditLog(request.resource.data)
         && request.resource.data.actorId == request.auth.uid
-        && request.resource.data.action is string
-        && request.resource.data.targetCollection is string
-        && request.resource.data.targetId is string
-        && request.resource.data.criadoEm is timestamp;
+        && validAuditAction(request.resource.data)
+        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId))
+        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.status
+          == request.resource.data.before.status
+        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.visivel
+          == request.resource.data.before.visivel
+        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.get('moderationStatus', 'normal')
+          == request.resource.data.before.moderationStatus
+        && existsAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId))
+        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.lastAuditLogId
+          == id
+        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.status
+          == request.resource.data.after.status
+        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.visivel
+          == request.resource.data.after.visivel
+        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.get('moderationStatus', 'normal')
+          == request.resource.data.after.moderationStatus;
       allow update, delete: if false;
     }
   }

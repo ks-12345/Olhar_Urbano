@@ -46,6 +46,7 @@ void main() {
       FirestoreCollections.roadBlocks,
       FirestoreCollections.notifications,
       FirestoreCollections.auditLogs,
+      FirestoreCollections.reports,
     };
 
     for (final name in alreadyDeclared) {
