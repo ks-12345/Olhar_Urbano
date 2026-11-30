@@ -41,9 +41,15 @@ void main() {
         reason: 'Início em $width px: $homeException',
       );
 
-      final destinations = ['Mapa', 'Registrar', 'Obras', 'Perfil'];
+      final destinations = [
+        'Mapa',
+        'Registrar',
+        'Obras',
+        'Perfil',
+        'Indicadores',
+      ];
       for (var index = 0; index < destinations.length; index++) {
-        await tester.tapAt(Offset(width * (index + 1.5) / 5, 870));
+        await tester.tapAt(Offset(width * (index + 1.5) / 6, 870));
         await tester.pumpAndSettle();
         final exception = tester.takeException();
         expect(

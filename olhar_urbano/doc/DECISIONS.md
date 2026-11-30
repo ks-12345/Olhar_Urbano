@@ -127,3 +127,10 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 | `reports` | `occurrenceId`, `reporterId`, `motivo`, `status`, `criadoEm` |
 
 - **Motivo:** uma fonte compartilhada no código reduz erros tipográficos. O teste Flutter impede literais de coleção em `lib/` e compara os nomes já estabelecidos com regras e testes do Emulator.
+
+## D-017 — Cálculo de indicadores públicos no plano Spark
+
+- **Data:** 29/11/2026
+- **Divergência:** o Firestore oferece agregação `count()` mas não oferece `GROUP BY`/distinct por bairro; carregar a lista atual do mapa, limitada a 500 documentos, não produziria totais completos.
+- **Decisão:** calcular o total dos períodos (7 dias, 30 dias e todo o período) por consultas `count()` com `visivel == true`. Para agrupar categoria, status e bairro, ler ocorrências visíveis em páginas de 200 documentos, usando cursor até não haver próxima página; não aplicar um teto global nem reutilizar o limite de 500 do mapa. A tela carrega sob demanda ao ser aberta e só repete as leituras quando o usuário solicita atualização; não mantém listener em tempo real.
+- **Motivo:** preserva totais completos sem adicionar coleção/materialização ou Cloud Functions fora do plano Spark. Cada atualização lê uma vez todas as ocorrências públicas para agrupamento, além das três agregações; o consumo cresce com o volume e deve ser acompanhado no console do Firestore. Os agregados e as páginas não são uma única transação, portanto podem divergir momentaneamente se novos relatos forem gravados durante a leitura.

@@ -2,6 +2,11 @@
 
 MVP Flutter/Firebase para relatos urbanos e consulta pública de mapa e obras.
 
+Inclui indicadores públicos por período, categoria, status e bairro. Os totais
+por período usam a agregação `count()` do Firestore; o agrupamento completo
+percorre as ocorrências visíveis em páginas. A estratégia e seu impacto de
+leituras no plano Spark estão descritos em [D-017](doc/DECISIONS.md#d-017--cálculo-de-indicadores-públicos-no-plano-spark).
+
 ## Ações manuais
 
 1. Instale o Flutter 3.50.1 (Dart 3.14.0) e deixe `flutter` disponível no `PATH`; depois execute `flutter pub get`, `flutter analyze` e `flutter test` na raiz do app.
