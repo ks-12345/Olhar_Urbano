@@ -57,7 +57,7 @@ service cloud.firestore {
           'userId', 'categoryId', 'descricao', 'photoUrl', 'lat', 'lng',
           'bairro', 'status', 'visivel', 'previsaoResolucao', 'criadoEm',
           'atualizadoEm', 'impacto', 'apoiosCount', 'moderationStatus',
-          'lastAuditLogId'
+          'lastAuditLogId', 'lastNotificationId'
         ])
         && data.userId is string
         && data.categoryId is string && data.categoryId.size() > 0
@@ -77,6 +77,7 @@ service cloud.firestore {
             && ((data.moderationStatus == 'normal' && data.visivel)
               || (data.moderationStatus != 'normal' && !data.visivel))))
         && (!('lastAuditLogId' in data) || data.lastAuditLogId is string)
+        && (!('lastNotificationId' in data) || data.lastNotificationId is string)
         && data.criadoEm is timestamp && data.atualizadoEm is timestamp
         && (!('photoUrl' in data)
           || (data.photoUrl is string
@@ -237,6 +238,7 @@ service cloud.firestore {
         && request.resource.data.impacto in ['baixo', 'medio', 'alto']
         && request.resource.data.apoiosCount == 0
         && !('lastAuditLogId' in request.resource.data)
+        && !('lastNotificationId' in request.resource.data)
         && !('previsaoResolucao' in request.resource.data);
       allow update: if validOccurrence(request.resource.data) && (
         (signedIn() && resource.data.userId == request.auth.uid
@@ -258,7 +260,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly([
               'status', 'visivel', 'previsaoResolucao', 'atualizadoEm',
-              'moderationStatus', 'lastAuditLogId'
+              'moderationStatus', 'lastAuditLogId', 'lastNotificationId'
             ])
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasAll(['atualizadoEm', 'lastAuditLogId'])
@@ -284,7 +286,24 @@ service cloud.firestore {
             == request.resource.data.visivel
           && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.moderationStatus
             == request.resource.data.get('moderationStatus', 'normal')
-          && validAuditAction(getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data))
+          && validAuditAction(getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data)
+          && (
+            (request.resource.data.status == resource.data.status
+              && request.resource.data.get('lastNotificationId', '')
+                == resource.data.get('lastNotificationId', ''))
+            || (request.resource.data.status != resource.data.status
+              && request.resource.data.lastNotificationId is string
+              && request.resource.data.lastNotificationId
+                != resource.data.get('lastNotificationId', '')
+              && !exists(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId))
+              && existsAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId))
+              && getAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId)).data.userId
+                == resource.data.userId
+              && getAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId)).data.occurrenceId
+                == id
+              && getAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId)).data.lida
+                == false)
+          )
       );
       allow delete: if isAdmin();
     }

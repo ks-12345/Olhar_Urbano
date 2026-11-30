@@ -20,6 +20,9 @@ class Occurrence {
   final DateTime? criadoEm;
   final DateTime? atualizadoEm;
   final int apoiosCount;
+  final String moderationStatus;
+  final String? lastAuditLogId;
+  final String? lastNotificationId;
 
   const Occurrence({
     required this.id,
@@ -37,6 +40,9 @@ class Occurrence {
     required this.criadoEm,
     required this.atualizadoEm,
     required this.apoiosCount,
+    this.moderationStatus = 'normal',
+    this.lastAuditLogId,
+    this.lastNotificationId,
   });
 
   String get categoryName => rotuloCategoria(categoryId);
@@ -61,6 +67,9 @@ class Occurrence {
       criadoEm: lerData(data['criadoEm']),
       atualizadoEm: lerData(data['atualizadoEm']),
       apoiosCount: (data['apoiosCount'] as num?)?.toInt() ?? 0,
+      moderationStatus: data['moderationStatus'] as String? ?? 'normal',
+      lastAuditLogId: data['lastAuditLogId'] as String?,
+      lastNotificationId: data['lastNotificationId'] as String?,
     );
   }
 }

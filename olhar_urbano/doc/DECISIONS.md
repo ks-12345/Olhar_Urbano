@@ -116,7 +116,7 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 | Coleção | Campos principais |
 | --- | --- |
 | `users` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` |
-| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?`, `moderationStatus?`, `lastAuditLogId?` |
+| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?`, `moderationStatus?`, `lastAuditLogId?`, `lastNotificationId?` |
 | `works` | `titulo`, `descricao`, `endereco?`, `lat`, `lng`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
 | `categories` | `nome`, `icone`, `cor`, `ativa` |
 | `statuses` | `nome`, `cor`, `ordem` |
@@ -144,3 +144,12 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Validação adiada:** os testes de regras foram atualizados, mas não executados no Emulator porque falta JDK 11+ no ambiente. Não se considera as regras validadas até executar `cd firebase && npm.cmd run test:rules`.
 - **Ação manual:** as regras Firestore foram alteradas e precisam ser publicadas com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
 - **Motivo:** ID determinístico bloqueia repetição por usuário nas regras, e escrita atômica impede atualizações institucionais sem auditoria correspondente. O acesso privado limita a exposição do motivo e do autor da denúncia.
+
+## D-019 — Painel com paginação e notificações de status atômicas
+
+- **Data:** 29/11/2026
+- **Decisão:** o painel acessível a `manager`/`admin` usa páginas Firestore de 25 documentos para ocorrências, denúncias, obras e interdições. As consultas de ocorrências aceitam categoria e status simultaneamente; denúncias pendentes são ordenadas por `criadoEm`. O perfil `citizen` pode autenticar, mas recebe tela de acesso restrito.
+- **Decisão:** a alteração de status grava ocorrência, auditoria e notificação ao autor na mesma transação. `occurrences.lastNotificationId` referencia o documento criado e permite que as regras validem a notificação com `getAfter`; status/visibilidade sem auditoria e status sem notificação são rejeitados. Notificações de mudanças de status não são criadas para ações de visibilidade/moderação.
+- **Índices:** adicionados `occurrences(categoryId ASC, status ASC, criadoEm DESC)` e `reports(status ASC, criadoEm DESC)` para as consultas paginadas do painel.
+- **Ação manual:** regras e índices mudaram nesta tarefa e precisam ser publicados com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
+- **Motivo:** paginação por cursor evita o teto arbitrário de 500 documentos; o apontador explícito na ocorrência dá às regras uma forma verificável de exigir que a notificação esteja no mesmo commit.

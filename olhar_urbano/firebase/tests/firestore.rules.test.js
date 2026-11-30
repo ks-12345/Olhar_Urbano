@@ -177,6 +177,7 @@ test('gestor altera status somente com auditoria atômica e admin pode apagar', 
     status: after.status,
     atualizadoEm: now,
     lastAuditLogId: 'audit-status-1',
+    lastNotificationId: 'notification-status-1',
   });
   batch.set(doc(managerDb, 'audit_logs/audit-status-1'), {
     actorId: 'manager',
@@ -186,6 +187,13 @@ test('gestor altera status somente com auditoria atômica e admin pode apagar', 
     criadoEm: now,
     before,
     after,
+  });
+  batch.set(doc(managerDb, 'notifications/notification-status-1'), {
+    userId: 'citizen',
+    occurrenceId: 'occurrence-1',
+    mensagem: 'O status da sua ocorrência foi atualizado.',
+    lida: false,
+    criadoEm: now,
   });
   await assertSucceeds(batch.commit());
 
@@ -339,13 +347,50 @@ test('auditoria é imutável e não pode ser criada fora de uma alteração atô
     status: 'em_analise',
     atualizadoEm: now,
     lastAuditLogId: 'audit-atomic-1',
+    lastNotificationId: 'notification-atomic-1',
   });
   atomicBatch.set(doc(managerDb, 'audit_logs/audit-atomic-1'), auditLog);
+  atomicBatch.set(doc(managerDb, 'notifications/notification-atomic-1'), {
+    userId: 'citizen',
+    occurrenceId: 'occurrence-1',
+    mensagem: 'Status atualizado.',
+    lida: false,
+    criadoEm: now,
+  });
   await assertSucceeds(atomicBatch.commit());
   await assertFails(
     updateDoc(doc(managerDb, 'audit_logs/audit-atomic-1'), {action: 'changed'}),
   );
   await assertFails(deleteDoc(doc(managerDb, 'audit_logs/audit-atomic-1')));
+});
+
+test('mudança de status não pode reutilizar notificação antiga', async () => {
+  const db = testEnv.authenticatedContext('manager').firestore();
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'occurrences/occurrence-1'), {
+    status: 'em_analise',
+    atualizadoEm: now,
+    lastAuditLogId: 'audit-no-notification',
+    lastNotificationId: 'notification-1',
+  });
+  batch.set(doc(db, 'audit_logs/audit-no-notification'), {
+    actorId: 'manager',
+    action: 'status_alterado',
+    targetCollection: 'occurrences',
+    targetId: 'occurrence-1',
+    criadoEm: now,
+    before: {
+      status: 'registrada',
+      visivel: true,
+      moderationStatus: 'normal',
+    },
+    after: {
+      status: 'em_analise',
+      visivel: true,
+      moderationStatus: 'normal',
+    },
+  });
+  await assertFails(batch.commit());
 });
 
 test('gestor oculta, restaura e classifica com auditoria correspondente', async () => {

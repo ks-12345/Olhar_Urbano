@@ -13,6 +13,12 @@ class OccurrenceModerationService {
     'em_andamento',
     'resolvida',
   };
+  static const _statusLabels = {
+    'registrada': 'Registrada',
+    'em_analise': 'Em análise',
+    'em_andamento': 'Em andamento',
+    'resolvida': 'Resolvida',
+  };
 
   Future<void> updateStatus({
     required String occurrenceId,
@@ -114,6 +120,10 @@ class OccurrenceModerationService {
       if (!occurrence.exists || current == null) {
         throw StateError('A ocorrência não está mais disponível.');
       }
+      if (action == 'status_alterado' &&
+          current['status'] == changes['status']) {
+        throw StateError('A ocorrência já está neste status.');
+      }
 
       final before = <String, Object?>{
         'status': current['status'],
@@ -124,11 +134,16 @@ class OccurrenceModerationService {
         ...before,
         ...changes,
       };
+      final notificationReference = action == 'status_alterado'
+          ? _firestore.collection(FirestoreCollections.notifications).doc()
+          : null;
 
       transaction.update(occurrenceReference, {
         ...changes,
         'atualizadoEm': FieldValue.serverTimestamp(),
         'lastAuditLogId': auditReference.id,
+        if (notificationReference != null)
+          'lastNotificationId': notificationReference.id,
       });
       transaction.set(auditReference, {
         'actorId': actorId,
@@ -139,6 +154,24 @@ class OccurrenceModerationService {
         'before': before,
         'after': after,
       });
+      if (notificationReference != null) {
+        final authorId = current['userId'];
+        final nextStatus = changes['status'];
+        if (authorId is! String || authorId.isEmpty) {
+          throw StateError('A ocorrência não possui um autor válido.');
+        }
+        if (nextStatus is! String) {
+          throw StateError('O novo status da ocorrência é inválido.');
+        }
+        transaction.set(notificationReference, {
+          'userId': authorId,
+          'occurrenceId': occurrenceId,
+          'mensagem': 'O status da sua ocorrência foi atualizado para '
+              '${_statusLabels[nextStatus] ?? nextStatus}.',
+          'lida': false,
+          'criadoEm': FieldValue.serverTimestamp(),
+        });
+      }
     });
   }
 }
