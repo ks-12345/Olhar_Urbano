@@ -39,7 +39,7 @@
 
 - D-017 — totais por período usam consultas agregadas `count()`; agrupamentos completos percorrem ocorrências visíveis em páginas de 200, sem reutilizar o limite de 500 do mapa. A atualização não é uma transação e o custo de leituras cresce com o volume no plano Spark.
 - D-018 — denúncias usam `reports/{occurrenceId}_{reporterId}`, motivo obrigatório e estados `pendente|analisada|descartada`. Moderação/auditoria registra `status`, `visivel` e `moderationStatus`; mesclagem não está no escopo documentado.
-- D-019 — painel usa paginação de 25 documentos e notificação de status atômica com ocorrência/auditoria; `lastNotificationId` permite às regras exigir que a notificação seja criada no mesmo commit. Índices compostos do painel foram versionados.
+- D-019 — painel usa paginação de 25 documentos e notificação de status atômica com ocorrência/auditoria; `lastNotificationId` permite às regras exigir que a notificação seja criada no mesmo commit. Índices compostos: `occurrences(categoryId ASC, status ASC, criadoEm DESC)` e `reports(status ASC, criadoEm DESC)`.
 - D-014 permanece vigente: testes de regras foram escritos, mas não executados no Emulator sem JDK 11+; o comando manual é `cd firebase && npm.cmd run test:rules`.
 
 ### 4. Estado técnico atual
@@ -82,7 +82,7 @@
 ### 6. Ações manuais pendentes
 
 1. Instalar JDK 11 ou superior e, a partir de `olhar_urbano`, executar `cd firebase && npm.cmd run test:rules`. Os testes estão escritos, mas ainda não rodaram.
-2. Publicar as regras e índices alterados para `olharurbano-e9203`: `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
+2. Publicar as regras e índices alterados para `olharurbano-e9203`: `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`. As regras de `occurrences` agora exigem auditoria e uma notificação nova no mesmo commit quando o status muda, por meio de `lastAuditLogId`/`lastNotificationId`; as regras de `reports` e `audit_logs` cobrem denúncias e logs imutáveis por papel. Índices novos: `occurrences(categoryId ASC, status ASC, criadoEm DESC)` e `reports(status ASC, criadoEm DESC)`.
 3. Criar um preset **unsigned** no Cloudinary, definir formatos/limites e executar o app com `--dart-define=CLOUDINARY_CLOUD_NAME=... --dart-define=CLOUDINARY_UPLOAD_PRESET=...`. Não criar nem adicionar API secret ao app.
 4. Criar o primeiro usuário `manager` ou `admin` no Firebase Authentication e documento `users/{uid}` com `nome`, `email`, `role` e `criadoEm` pelo Console. O passo a passo está em [firebase/README.md](../firebase/README.md).
 5. Se o arquivo local `lib/firebase_options.dart` não existir, executar `dart pub global activate flutterfire_cli` e `flutterfire configure` na raiz do app; selecionar `olharurbano-e9203` e as plataformas necessárias.
