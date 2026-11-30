@@ -59,15 +59,15 @@ String rotuloStatus(String status) {
 Color corStatus(String status) {
   switch (grupoStatus(status)) {
     case 'aberta':
-      return const Color(0xFFD9534F);
+      return const Color(0xFFB3261E);
     case 'andamento':
       return const Color(0xFF164A5B);
     case 'resolvida':
-      return const Color(0xFF4CAF72);
+      return const Color(0xFF22643B);
     case 'planejada':
-      return const Color(0xFF7B5EA7);
+      return const Color(0xFF5A3B7A);
     default:
-      return Colors.grey;
+      return const Color(0xFF4B5563);
   }
 }
 
