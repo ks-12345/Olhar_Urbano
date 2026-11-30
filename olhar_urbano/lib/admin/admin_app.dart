@@ -287,7 +287,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
     ];
     final compact = MediaQuery.sizeOf(context).width < 900;
 
-    return Scaffold(
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Painel institucional'),
         actions: [
@@ -297,6 +299,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
           ),
           IconButton(
             tooltip: 'Sair do painel',
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             onPressed: _signOut,
             icon: const Icon(Icons.logout),
           ),
@@ -340,6 +343,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
               ],
             )
           : null,
+      ),
     );
   }
 }

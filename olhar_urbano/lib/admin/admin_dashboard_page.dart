@@ -47,7 +47,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           );
         }
         if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: Semantics(
+              liveRegion: true,
+              label: 'Carregando indicadores do painel',
+              child: CircularProgressIndicator(),
+            ),
+          );
         }
         final counts = snapshot.requireData;
         return SingleChildScrollView(
