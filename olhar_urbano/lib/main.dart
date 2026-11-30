@@ -17,6 +17,8 @@ import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'services/cloudinary_service.dart';
 import 'screens/auth/auth_screen.dart';
+import 'screens/indicators/indicators_page.dart';
+import 'services/public_indicators_service.dart';
 import 'screens/map/map_page.dart';
 import 'screens/profile/profile_page.dart';
 import 'screens/works/works_page.dart';
@@ -146,6 +148,9 @@ class _MainNavigationState extends State<MainNavigation> {
           });
         },
       ),
+      PublicIndicatorsPage(
+        service: PublicIndicatorsService(firestore: widget.firestore),
+      ),
     ];
 
     return Scaffold(
@@ -205,6 +210,11 @@ class _MainNavigationState extends State<MainNavigation> {
                       hasError: countSnapshot.hasError,
                     ),
                     label: 'Perfil',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.query_stats_outlined),
+                    selectedIcon: Icon(Icons.query_stats),
+                    label: 'Indicadores',
                   ),
                 ],
               );
@@ -378,11 +388,11 @@ class HomePage extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 360,
-                mainAxisExtent: 125 * MediaQuery.textScalerOf(context).scale(1),
+                mainAxisExtent: 140 * MediaQuery.textScalerOf(context).scale(1),
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
-              itemCount: 4,
+              itemCount: 5,
               itemBuilder: (context, index) => [
                 QuickAccessCard(
                   icon: Icons.map_outlined,
@@ -407,6 +417,12 @@ class HomePage extends StatelessWidget {
                   title: 'Meu perfil',
                   subtitle: 'Seus dados e histórico',
                   onTap: () => onNavigate(4),
+                ),
+                QuickAccessCard(
+                  icon: Icons.query_stats_outlined,
+                  title: 'Indicadores públicos',
+                  subtitle: 'Dados gerais das ocorrências',
+                  onTap: () => onNavigate(5),
                 ),
               ][index],
             ),
