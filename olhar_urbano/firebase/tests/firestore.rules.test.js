@@ -12,6 +12,7 @@ const {
   getDoc,
   setDoc,
   updateDoc,
+  writeBatch,
 } = require('firebase/firestore');
 
 const projectId = 'olhar-urbano-rules-test';
@@ -163,12 +164,44 @@ test('cidadão não altera status nem apaga ocorrência', async () => {
   await assertFails(deleteDoc(doc(db, 'occurrences/occurrence-1')));
 });
 
-test('gestor atualiza status e administrador pode apagar ocorrência', async () => {
+test('gestor altera status somente com auditoria atômica e admin pode apagar', async () => {
   const managerDb = testEnv.authenticatedContext('manager').firestore();
-  await assertSucceeds(
+  const before = {
+    status: 'registrada',
+    visivel: true,
+    moderationStatus: 'normal',
+  };
+  const after = {...before, status: 'em_analise'};
+  const batch = writeBatch(managerDb);
+  batch.update(doc(managerDb, 'occurrences/occurrence-1'), {
+    status: after.status,
+    atualizadoEm: now,
+    lastAuditLogId: 'audit-status-1',
+  });
+  batch.set(doc(managerDb, 'audit_logs/audit-status-1'), {
+    actorId: 'manager',
+    action: 'status_alterado',
+    targetCollection: 'occurrences',
+    targetId: 'occurrence-1',
+    criadoEm: now,
+    before,
+    after,
+  });
+  await assertSucceeds(batch.commit());
+
+  await assertFails(
     updateDoc(doc(managerDb, 'occurrences/occurrence-1'), {
-      status: 'em_analise',
+      status: 'resolvida',
       atualizadoEm: now,
+      lastAuditLogId: 'missing-audit',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(managerDb, 'occurrences/occurrence-1'), {
+      visivel: false,
+      moderationStatus: 'ocultada',
+      atualizadoEm: now,
+      lastAuditLogId: 'missing-visibility-audit',
     }),
   );
 
@@ -272,16 +305,26 @@ test('usuário não pode se autopromover, mas cria seu perfil citizen', async ()
   await assertFails(setDoc(doc(promotionDb, 'users/self-admin'), profile('admin')));
 });
 
-test('apenas gestor ou admin cria registros de auditoria', async () => {
+test('auditoria é imutável e não pode ser criada fora de uma alteração atômica', async () => {
   const auditLog = {
     actorId: 'manager',
-    action: 'status_changed',
+    action: 'status_alterado',
     targetCollection: 'occurrences',
     targetId: 'occurrence-1',
     criadoEm: now,
+    before: {
+      status: 'registrada',
+      visivel: true,
+      moderationStatus: 'normal',
+    },
+    after: {
+      status: 'em_analise',
+      visivel: true,
+      moderationStatus: 'normal',
+    },
   };
   const managerDb = testEnv.authenticatedContext('manager').firestore();
-  await assertSucceeds(setDoc(doc(managerDb, 'audit_logs/audit-1'), auditLog));
+  await assertFails(setDoc(doc(managerDb, 'audit_logs/audit-standalone'), auditLog));
 
   const citizenDb = testEnv.authenticatedContext('citizen').firestore();
   await assertFails(
@@ -290,6 +333,106 @@ test('apenas gestor ou admin cria registros de auditoria', async () => {
       actorId: 'citizen',
     }),
   );
+
+  const atomicBatch = writeBatch(managerDb);
+  atomicBatch.update(doc(managerDb, 'occurrences/occurrence-1'), {
+    status: 'em_analise',
+    atualizadoEm: now,
+    lastAuditLogId: 'audit-atomic-1',
+  });
+  atomicBatch.set(doc(managerDb, 'audit_logs/audit-atomic-1'), auditLog);
+  await assertSucceeds(atomicBatch.commit());
+  await assertFails(
+    updateDoc(doc(managerDb, 'audit_logs/audit-atomic-1'), {action: 'changed'}),
+  );
+  await assertFails(deleteDoc(doc(managerDb, 'audit_logs/audit-atomic-1')));
+});
+
+test('gestor oculta, restaura e classifica com auditoria correspondente', async () => {
+  const db = testEnv.authenticatedContext('manager').firestore();
+
+  async function applyAction(occurrenceId, auditId, action, changes) {
+    const occurrenceRef = doc(db, `occurrences/${occurrenceId}`);
+    const currentSnapshot = await getDoc(occurrenceRef);
+    const current = currentSnapshot.data();
+    const before = {
+      status: current.status,
+      visivel: current.visivel,
+      moderationStatus: current.moderationStatus ?? 'normal',
+    };
+    const after = {...before, ...changes};
+    const batch = writeBatch(db);
+    batch.update(occurrenceRef, {
+      ...changes,
+      atualizadoEm: now,
+      lastAuditLogId: auditId,
+    });
+    batch.set(doc(db, `audit_logs/${auditId}`), {
+      actorId: 'manager',
+      action,
+      targetCollection: 'occurrences',
+      targetId: occurrenceId,
+      criadoEm: now,
+      before,
+      after,
+    });
+    await assertSucceeds(batch.commit());
+  }
+
+  await applyAction('occurrence-1', 'audit-hide', 'ocorrencia_ocultada', {
+    visivel: false,
+    moderationStatus: 'ocultada',
+  });
+  await applyAction('occurrence-1', 'audit-restore', 'ocorrencia_restaurada', {
+    visivel: true,
+    moderationStatus: 'normal',
+  });
+  await applyAction('occurrence-1', 'audit-spam', 'ocorrencia_spam', {
+    visivel: false,
+    moderationStatus: 'spam',
+  });
+  await applyAction('occurrence-1', 'audit-duplicate', 'ocorrencia_duplicidade', {
+    visivel: false,
+    moderationStatus: 'duplicidade',
+  });
+});
+
+test('denúncia exige login, ID único e leitura restrita', async () => {
+  const citizenDb = testEnv.authenticatedContext('citizen').firestore();
+  const reportRef = doc(citizenDb, 'reports/occurrence-1_citizen');
+  const report = {
+    occurrenceId: 'occurrence-1',
+    reporterId: 'citizen',
+    motivo: 'Esta ocorrência está duplicada no mesmo local.',
+    status: 'pendente',
+    criadoEm: now,
+  };
+  await assertSucceeds(setDoc(reportRef, report));
+  await assertFails(setDoc(reportRef, report));
+
+  const managerDb = testEnv.authenticatedContext('manager').firestore();
+  await assertSucceeds(getDoc(doc(managerDb, 'reports/occurrence-1_citizen')));
+  await assertSucceeds(
+    updateDoc(doc(managerDb, 'reports/occurrence-1_citizen'), {
+      status: 'analisada',
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(managerDb, 'reports/occurrence-1_citizen'), {
+      status: 'descartada',
+    }),
+  );
+
+  const otherDb = testEnv.authenticatedContext('other').firestore();
+  await assertFails(getDoc(doc(otherDb, 'reports/occurrence-1_citizen')));
+  await assertFails(
+    setDoc(doc(otherDb, 'reports/occurrence-1_other'), {
+      ...report,
+      reporterId: 'citizen',
+    }),
+  );
+  const visitorDb = testEnv.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(visitorDb, 'reports/occurrence-1_citizen')));
 });
 
 test('visitante lê somente o conteúdo público', async () => {
@@ -301,6 +444,7 @@ test('visitante lê somente o conteúdo público', async () => {
   await assertSucceeds(getDoc(doc(db, 'road_blocks/road-block-1')));
   await assertFails(getDoc(doc(db, 'occurrences/occurrence-hidden')));
   await assertFails(getDoc(doc(db, 'supports/occurrence-1_other')));
+  await assertFails(getDoc(doc(db, 'reports/occurrence-1_citizen')));
 });
 
 test('visitante não grava em coleções públicas', async () => {

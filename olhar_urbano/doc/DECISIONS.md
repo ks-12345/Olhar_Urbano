@@ -116,14 +116,14 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 | Coleção | Campos principais |
 | --- | --- |
 | `users` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` |
-| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?` |
+| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?`, `moderationStatus?`, `lastAuditLogId?` |
 | `works` | `titulo`, `descricao`, `endereco?`, `lat`, `lng`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
 | `categories` | `nome`, `icone`, `cor`, `ativa` |
 | `statuses` | `nome`, `cor`, `ordem` |
 | `supports` | `occurrenceId`, `userId`, `criadoEm` |
 | `road_blocks` | `titulo`, `descricao`, `lat?`, `lng?`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
 | `notifications` | `userId`, `occurrenceId`, `mensagem`, `lida`, `criadoEm` |
-| `audit_logs` | `actorId`, `action`, `targetCollection`, `targetId`, `criadoEm`; campos de contexto antes/depois definidos na tarefa 15 |
+| `audit_logs` | `actorId`, `action`, `targetCollection`, `targetId`, `criadoEm`, `before`, `after` |
 | `reports` | `occurrenceId`, `reporterId`, `motivo`, `status`, `criadoEm` |
 
 - **Motivo:** uma fonte compartilhada no código reduz erros tipográficos. O teste Flutter impede literais de coleção em `lib/` e compara os nomes já estabelecidos com regras e testes do Emulator.
@@ -134,3 +134,13 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Divergência:** o Firestore oferece agregação `count()` mas não oferece `GROUP BY`/distinct por bairro; carregar a lista atual do mapa, limitada a 500 documentos, não produziria totais completos.
 - **Decisão:** calcular o total dos períodos (7 dias, 30 dias e todo o período) por consultas `count()` com `visivel == true`. Para agrupar categoria, status e bairro, ler ocorrências visíveis em páginas de 200 documentos, usando cursor até não haver próxima página; não aplicar um teto global nem reutilizar o limite de 500 do mapa. A tela carrega sob demanda ao ser aberta e só repete as leituras quando o usuário solicita atualização; não mantém listener em tempo real.
 - **Motivo:** preserva totais completos sem adicionar coleção/materialização ou Cloud Functions fora do plano Spark. Cada atualização lê uma vez todas as ocorrências públicas para agrupamento, além das três agregações; o consumo cresce com o volume e deve ser acompanhado no console do Firestore. Os agregados e as páginas não são uma única transação, portanto podem divergir momentaneamente se novos relatos forem gravados durante a leitura.
+
+## D-018 — Denúncia e auditoria de moderação
+
+- **Data:** 29/11/2026
+- **Divergência:** a documentação não define mesclagem nem exclusão de relatos denunciados, e uma alteração de moderação sem trilha auditável não permite reconstruir a decisão institucional.
+- **Decisão:** denúncias ficam em `reports` com ID determinístico `{occurrenceId}_{reporterId}`, motivo obrigatório (10–1000 caracteres), estado inicial `pendente` e estados de revisão `analisada` ou `descartada`. O autor da denúncia e gestores podem ler; somente gestores podem atualizar o estado e ninguém pode apagar a denúncia. Denúncias não são visíveis publicamente.
+- **Decisão:** ações de gestor/admin em status ou visibilidade são gravadas numa transação com um documento imutável em `audit_logs`. Os campos `before` e `after` registram somente `status`, `visivel` e `moderationStatus`; a ocorrência guarda `lastAuditLogId`. Os estados de moderação são `normal`, `ocultada`, `spam` e `duplicidade`; marcar spam/duplicidade também torna o relato invisível. Mesclar relatos fica fora do MVP porque não está previsto na documentação.
+- **Validação adiada:** os testes de regras foram atualizados, mas não executados no Emulator porque falta JDK 11+ no ambiente. Não se considera as regras validadas até executar `cd firebase && npm.cmd run test:rules`.
+- **Ação manual:** as regras Firestore foram alteradas e precisam ser publicadas com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
+- **Motivo:** ID determinístico bloqueia repetição por usuário nas regras, e escrita atômica impede atualizações institucionais sem auditoria correspondente. O acesso privado limita a exposição do motivo e do autor da denúncia.
