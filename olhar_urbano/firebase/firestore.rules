@@ -240,7 +240,7 @@ service cloud.firestore {
         && !('lastAuditLogId' in request.resource.data)
         && !('lastNotificationId' in request.resource.data)
         && !('previsaoResolucao' in request.resource.data);
-      allow update: if validOccurrence(request.resource.data) && (
+      allow update: if validOccurrence(request.resource.data) && 
         (signedIn() && resource.data.userId == request.auth.uid
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status
