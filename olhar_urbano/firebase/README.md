@@ -12,4 +12,18 @@ O app cria apenas documentos `users/{uid}` com `role: citizen`. Para criar o pri
 2. Em Firestore, crie `users/{UID}` com `nome`, `email`, `role` (`admin` ou `manager`) e `criadoEm` (timestamp).
 3. Nunca altere um papel pelo cliente ou publique regras abertas para contornar `permission-denied`.
 
-Gestores e administradores podem criar registros imutáveis em `audit_logs`; mudanças relevantes no futuro painel devem criar esse registro no mesmo fluxo de ação. A publicação no Console e a criação desses perfis são ações manuais porque este ambiente não tem acesso ao projeto Firebase.
+Gestores e administradores podem criar registros imutáveis em `audit_logs`; o painel grava a ocorrência, o log de auditoria e a notificação de mudança de status na mesma transação. As regras exigem o apontador `occurrences.lastNotificationId` no caso de mudança de status.
+
+Para executar o painel web Flutter:
+
+```powershell
+flutter run -d edge -t lib/admin/main_admin.dart
+```
+
+A publicação das regras e dos índices atualizados é manual:
+
+```powershell
+npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203
+```
+
+A publicação no Console e a criação desses perfis são ações manuais porque este ambiente não tem acesso ao projeto Firebase.

@@ -10,10 +10,8 @@ void main() {
         .doc('occurrence-1')
         .set(_occurrence());
 
-    await OccurrenceModerationService(firestore: firestore).hide(
-      occurrenceId: 'occurrence-1',
-      actorId: 'manager-1',
-    );
+    await OccurrenceModerationService(firestore: firestore)
+        .hide(occurrenceId: 'occurrence-1', actorId: 'manager-1');
 
     final occurrence = await firestore
         .collection('occurrences')
@@ -23,10 +21,7 @@ void main() {
     expect(occurrence.data(), containsPair('moderationStatus', 'ocultada'));
 
     final auditId = occurrence.data()!['lastAuditLogId'] as String;
-    final audit = await firestore
-        .collection('audit_logs')
-        .doc(auditId)
-        .get();
+    final audit = await firestore.collection('audit_logs').doc(auditId).get();
     expect(audit.data(), containsPair('actorId', 'manager-1'));
     expect(audit.data(), containsPair('action', 'ocorrencia_ocultada'));
     expect(audit.data()?['before'], {
@@ -39,6 +34,38 @@ void main() {
       'visivel': false,
       'moderationStatus': 'ocultada',
     });
+  });
+
+  test('alterar status grava auditoria e notificação atomicamente', () async {
+    final firestore = FakeFirebaseFirestore();
+    await firestore
+        .collection('occurrences')
+        .doc('occurrence-1')
+        .set(_occurrence());
+
+    await OccurrenceModerationService(firestore: firestore).updateStatus(
+      occurrenceId: 'occurrence-1',
+      actorId: 'manager-1',
+      status: 'em_analise',
+    );
+
+    final occurrence = await firestore
+        .collection('occurrences')
+        .doc('occurrence-1')
+        .get();
+    final auditId = occurrence.data()!['lastAuditLogId'] as String;
+    final audit = await firestore.collection('audit_logs').doc(auditId).get();
+    final notifications = await firestore
+        .collection('notifications')
+        .where('userId', isEqualTo: 'citizen-1')
+        .get();
+    expect(audit.data()?['action'], 'status_alterado');
+    expect(notifications.docs, hasLength(1));
+    expect(notifications.docs.single.data()['occurrenceId'], 'occurrence-1');
+    expect(
+      notifications.docs.single.data()['mensagem'],
+      contains('Em análise'),
+    );
   });
 
   test('valida status do contrato antes de gravar', () async {
