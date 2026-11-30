@@ -1,5 +1,5 @@
 ## HANDOFF: Etapa 3 concluída
-**Data/hora e último commit de implementação:** 29/11/2026 (horário não registrado), `4592905 feat: implementar painel institucional web`. O handoff será persistido em commit separado.
+**Data/hora e último commit de implementação:** 29/11/2026 (horário não registrado), `4592905 feat: implementar painel institucional web`. Este handoff foi registrado em commit separado.
 
 ### 1. Progresso
 
