@@ -1,46 +1,116 @@
 # Olhar Urbano
 
-MVP Flutter/Firebase para relatos urbanos e consulta pública de mapa e obras.
+MVP Flutter/Firebase para registrar ocorrências urbanas colaborativas, consultar mapa e obras e apoiar a gestão institucional.
 
-Inclui indicadores públicos por período, categoria, status e bairro. Os totais
-por período usam a agregação `count()` do Firestore; o agrupamento completo
-percorre as ocorrências visíveis em páginas. A estratégia e seu impacto de
-leituras no plano Spark estão descritos em [D-017](doc/DECISIONS.md#d-017--cálculo-de-indicadores-públicos-no-plano-spark).
+## Pré-requisitos
+
+- Flutter 3.50.1 (Dart 3.14.0) e Git.
+- Node.js 18, 20 ou 22 e npm para os testes das regras.
+- JDK 11 ou superior para iniciar o Firebase Emulator Suite.
+- Projeto Firebase com Authentication (e-mail/senha) e Cloud Firestore habilitados.
+- FlutterFire CLI para gerar opções Firebase localmente. O arquivo `lib/firebase_options.dart` não é versionado.
+- Conta Cloudinary e upload preset unsigned para habilitar fotos. Sem Cloudinary configurado, o relato pode ser criado sem foto.
+
+## Configuração
+
+1. Abra esta pasta (`olhar_urbano`) e instale dependências:
+
+   ```powershell
+   flutter pub get
+   ```
+
+2. Na raiz do app, configure Firebase para o projeto `olharurbano-e9203`:
+
+   ```powershell
+   dart pub global activate flutterfire_cli
+   flutterfire configure --project=olharurbano-e9203
+   ```
+
+   Selecione as plataformas usadas. Confira Authentication por e-mail/senha e Cloud Firestore no Console. Não publique nem adicione credenciais privadas ao repositório.
+
+3. Configure fotos sem API secret. No Console Cloudinary, crie preset **Unsigned**, restrinja formatos e tamanho de upload e passe os dois valores ao iniciar:
+
+   ```powershell
+   flutter run --dart-define=CLOUDINARY_CLOUD_NAME=SEU_CLOUD_NAME --dart-define=CLOUDINARY_UPLOAD_PRESET=SEU_PRESET
+   ```
+
+   `--dart-define` define valores de build/execução, não torna uma API secret segura no cliente. Nunca passe o API secret.
+
+## Executar
+
+Na raiz do app, rode o cliente:
+
+```powershell
+flutter run
+```
+
+Para abrir o painel institucional no Edge:
+
+```powershell
+flutter run -d edge -t lib/admin/main_admin.dart
+```
+
+O primeiro `manager`/`admin` precisa ter conta Firebase Authentication e documento `users/{uid}` com `nome`, `email`, `role` e `criadoEm`, criado por pessoa autorizada no Console. O cadastro do aplicativo cria exclusivamente `citizen`.
+
+## Firebase Emulator e testes
+
+Com Node/npm, dependências do pacote de regras instaladas e JDK 11+ no `PATH`:
+
+```powershell
+cd firebase
+npm.cmd install
+npm.cmd run test:rules
+```
+
+Os testes iniciam o emulador Firestore automaticamente usando a configuração versionada. Para análise e testes Flutter, volte à raiz do app:
+
+```powershell
+cd ..
+flutter analyze
+flutter test
+```
+
+Esses comandos usam fakes/injeção no Flutter; não precisam de Firebase real. Testes de regras não publicam dados e não substituem validação do projeto configurado.
+
+## Migração
+
+O script `tools/migrate_firestore.js` converte coleções legadas para o contrato atual. Antes de executar, faça backup, instale as dependências documentadas em `tools/README.md`, autentique uma conta administrativa apropriada e confira o modo de execução e os registros ignorados, especialmente documentos sem bairro. Não execute migração contra produção sem revisão e backup. O script não inventa bairro ausente.
+
+## Publicação de regras e índices
+
+Após revisão e testes no Emulator, publique no projeto definido:
+
+```powershell
+npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203
+```
+
+Esse comando publica regras e índices do Firestore. A publicação precisa ser feita por alguém com acesso ao projeto; não foi realizada por este README.
+
+## Checklist do Firebase Console
+
+- [ ] Authentication: habilitar provedor e-mail/senha.
+- [ ] Firestore: confirmar banco e região esperada.
+- [ ] Criar categorias e status conforme o contrato em `doc/DECISIONS.md`.
+- [ ] Criar conta e documento de primeiro `manager`/`admin` por processo administrativo autorizado.
+- [ ] Conferir regras e índices publicados no projeto `olharurbano-e9203`.
+- [ ] Cloudinary: preset unsigned com formatos e limites adequados; nenhum API secret no app.
+- [ ] Confirmar cópias de segurança e política institucional de retenção antes de uso com dados reais.
 
 ## Ações manuais
 
-1. Instale o Flutter 3.50.1 (Dart 3.14.0) e deixe `flutter` disponível no `PATH`; depois execute `flutter pub get`, `flutter analyze` e `flutter test` na raiz do app.
-2. Regras e índices Firestore foram atualizados para denúncias, auditoria e consultas paginadas do painel. Publique-os no projeto `olharurbano-e9203` com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
-3. Crie perfis `manager` ou `admin` somente pelo Console conforme [firebase/README.md](firebase/README.md); o aplicativo cria apenas `citizen`.
-4. Para os testes de regras, instale JDK 11 ou superior e execute `npm.cmd run test:rules` dentro de `firebase/`.
-5. No Cloudinary, crie um upload preset com modo **Unsigned**. Configure o limite e os formatos permitidos no preset; não coloque API secret no aplicativo. Inicie o app com `--dart-define=CLOUDINARY_CLOUD_NAME=SEU_CLOUD_NAME --dart-define=CLOUDINARY_UPLOAD_PRESET=SEU_PRESET`. Sem essas duas configurações, o cadastro de ocorrências continua disponível sem foto. `.env.example` contém apenas nomes de variáveis, não é carregado automaticamente pelo Flutter.
-6. Rode o painel institucional com `flutter run -d edge -t lib/admin/main_admin.dart`. O primeiro `manager` ou `admin` precisa ter conta no Firebase Authentication e documento `users/{uid}` criado manualmente no Console; o procedimento detalhado está em [firebase/README.md](firebase/README.md).
-7. Se `lib/firebase_options.dart` não existir no clone local, instale o FlutterFire CLI e execute `flutterfire configure` na raiz do app para gerar a configuração local do projeto. Esse arquivo não é versionado.
+1. Instalar/configurar Flutter 3.50.1 e JDK 11+ no ambiente de desenvolvimento.
+2. Executar `flutterfire configure --project=olharurbano-e9203` em cada clone/plataforma que precise do Firebase.
+3. Criar o preset Cloudinary unsigned e fornecer os dois `--dart-define` ao executar o app.
+4. Criar o primeiro perfil de gestão no Firebase Console.
+5. Executar `cd firebase; npm.cmd install; npm.cmd run test:rules` com JDK 11+ disponível.
+6. Publicar regras/índices com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203` após validar os testes.
+7. Revisar o plano de retenção, backups e consentimento institucional antes de recrutamento ou operação com dados reais.
 
-Os documentos de projeto ficam em `doc/`, inclusive o plano, as decisões e o handoff de continuidade.
+## Documentação
 
-O envio de foto usa `image_picker` e `flutter_image_compress`; a transferência unsigned usa a dependência `http` já empregada pelo app.
+- [Roteiro de usabilidade](doc/roteiro-usabilidade.md)
+- [Manual resumido](doc/manual.md)
+- [Acessibilidade](doc/acessibilidade.md)
+- [Plano](doc/PLAN.md), [decisões](doc/DECISIONS.md), [handoff](doc/HANDOFF.md) e [documentação consolidada](doc/documentacao-consolidada.md)
 
-## Contrato de coleções Firestore
-
-Os nomes oficiais ficam centralizados em `lib/utils/firestore_collections.dart`.
-Regras e testes do Emulator usam os mesmos nomes.
-
-| Coleção | Campos principais |
-| --- | --- |
-| `users` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` |
-| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?`, `moderationStatus?`, `lastAuditLogId?`, `lastNotificationId?` |
-| `works` | `titulo`, `descricao`, `endereco?`, `lat`, `lng`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
-| `categories` | `nome`, `icone`, `cor`, `ativa` |
-| `statuses` | `nome`, `cor`, `ordem` |
-| `supports` | `occurrenceId`, `userId`, `criadoEm` |
-| `road_blocks` | `titulo`, `descricao`, `lat?`, `lng?`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
-| `notifications` | `userId`, `occurrenceId`, `mensagem`, `lida`, `criadoEm` |
-| `audit_logs` | `actorId`, `action`, `targetCollection`, `targetId`, `criadoEm`, `before`, `after` |
-| `reports` | `occurrenceId`, `reporterId`, `motivo`, `status`, `criadoEm` |
-
-O documento [DECISIONS.md](doc/DECISIONS.md) registra o contrato completo e
-decisões relativas à evolução dos campos. Denúncias e auditoria estão
-detalhadas em [D-018](doc/DECISIONS.md#d-018--denúncia-e-auditoria-de-moderação).
-O painel, a paginação e a notificação atômica estão definidos em
-[D-019](doc/DECISIONS.md#d-019--painel-com-paginação-e-notificações-de-status-atômicas).
+O modelo canônico de coleções Firestore está centralizado em `lib/utils/firestore_collections.dart`; decisões de campos e divergências estão em `doc/DECISIONS.md`.
