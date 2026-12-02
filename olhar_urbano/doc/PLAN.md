@@ -73,3 +73,29 @@ O `flutter analyze` reportou 8 informações de depreciação em `package:flutte
 - A documentação consolidada e os documentos de continuidade ficam em `doc/`; referências antigas a `docs/` foram removidas do `AGENTS.md`.
 - A raiz Git é `C:/Users/brend/Desktop/Olhar_Urbano`, enquanto este app é o subdiretório `olhar_urbano`. Há alterações pré-existentes fora do escopo no repositório pai, que não serão incluídas em commits.
 - A publicação de regras, a criação de categorias e perfis elevados e a execução de migração remota exigem acesso ao Firebase Console/credenciais fora deste ambiente.
+
+## Plano da melhoria de busca e fotos do formulário
+
+### Diagnóstico (02/12/2026)
+
+- `lib/main.dart` já tem autocomplete com debounce e três fontes configuráveis: Google Places, Geoapify e Photon; respostas antigas são descartadas. Photon já retorna pontos nomeados além de ruas, mas a interface ainda não diferencia estabelecimento de endereço.
+- A seleção preenche endereço e coordenadas. O bairro é buscado por reverse geocoding no Nominatim; resultados não carregam bairro diretamente. Edição manual do endereço limpa coordenadas.
+- Fotos já são capturadas/escolhidas por `image_picker`, comprimidas e enviadas ao Cloudinary com progresso, prévia e remoção. O modelo grava apenas `photoUrl`.
+- D-008 fixa uma foto por ocorrência, até 5 MB após compressão. O pedido de múltiplas fotos diverge do contrato/decisão atual; para manter compatibilidade com o site, esta implementação preservará uma foto até que o contrato seja alterado de forma coordenada.
+- Bairro é obrigatório no serviço, mas pode ser informado manualmente. O modelo legado tolera bairro ausente. Busca e localização GPS são fluxos separados.
+
+### Tarefas e arquivos previstos
+
+1. Classificar sugestões como endereço ou estabelecimento, preservar nome/endereço e bairro quando fornecidos, e manter busca reversa como fallback — `lib/main.dart`.
+2. Garantir que respostas reversas atrasadas não sobrescrevam bairro/local selecionado mais recentemente; manter coordenadas invalidadas ao editar o endereço — `lib/main.dart`.
+3. Manter captura, prévia, remoção, limite e upload existentes de foto única; corrigir somente lacunas verificadas sem alterar o schema — `lib/main.dart`, serviço Cloudinary se necessário.
+4. Adicionar cobertura testável para parsing/classificação e estados do formulário com dependências fakeadas — `test/`.
+5. Registrar decisão do limite compatível, provedor/fallback e comportamento de bairro — `doc/DECISIONS.md`; instruções de configuração só se mudar alguma configuração — `README.md`.
+
+### Riscos e critérios de aceite
+
+- Google Places e Geoapify dependem das chaves/configurações já existentes; Photon é fallback sem chave e pode ter limites de disponibilidade. Não adicionar provedor/dependência.
+- Nominatim fornece bairro por reverse geocoding, mas nem todo resultado contém bairro; nesse caso permanece a entrada manual.
+- Sem alterar o contrato compartilhado: uma foto opcional em `photoUrl`, URL Cloudinary HTTPS, máximo 5 MB após compressão.
+- Aceite: sugestões distinguem visualmente endereços e lugares nomeados; seleção sincroniza endereço, bairro disponível e coordenadas; fallback preserva entrada manual e GPS; foto pode ser visualizada/removida e upload comunica progresso/erro; documentos antigos seguem legíveis.
+- Validação planejada: `dart format` nos arquivos alterados, `flutter analyze`, `flutter test`. O ambiente atual ainda não encontrou Flutter/Dart no PATH.

@@ -1,5 +1,5 @@
-## HANDOFF: Etapa 5 executada; validação final pendente
-**Data:** 02/12/2026. Commits da Etapa 5: `34c6957 test: ampliar cobertura de modelos e widgets`; `233ac26 docs: adicionar roteiro de usabilidade`; `68ea32d docs: atualizar README e manual operacional`. Este handoff foi registrado em commit separado. A validação final depende de Flutter/JDK disponíveis.
+## HANDOFF: Etapa 6 — Impacto implementada; validação pendente
+**Data:** 02/12/2026. Etapas anteriores: commits `34c6957 test: ampliar cobertura de modelos e widgets`, `233ac26 docs: adicionar roteiro de usabilidade` e `68ea32d docs: atualizar README e manual operacional`. Flutter/Dart não estão disponíveis no PATH deste ambiente; a validação desta etapa ainda precisa ser executada localmente.
 
 ### 1. Progresso das 22 tarefas
 
@@ -28,6 +28,11 @@
 
 ### 2. Trabalho desta etapa
 
+- **Etapa 6 — Impacto:** confirmada a decisão D-009 em `doc/DECISIONS.md`: valores `baixo`, `medio` e `alto` no campo `occurrences.impacto`; a escala não está definida no documento consolidado, então essa decisão existente é a referência. O formulário já exigia seleção e o serviço/modelo já persistiam/validavam o campo antes desta etapa.
+- Centralizada a tradução de impacto para `Baixo`, `Médio` e `Alto` em `lib/utils/helpers.dart`; mapa e perfil apresentam os rótulos legíveis. Documentos antigos sem `impacto` continuam convertidos para `null` pelo modelo.
+- Adicionados testes sem Firebase real para persistência/rejeição no serviço (`test/occurrence_service_test.dart`), detalhe do mapa (`test/map_filters_support_widget_test.dart`) e leitura legada sem impacto (`test/model_contract_test.dart`). O teste de widget já existente cobre seleção no formulário e gravação do valor.
+- Arquivos alterados: `lib/utils/helpers.dart`, `lib/screens/map/map_page.dart`, `lib/screens/profile/profile_page.dart`, `test/occurrence_service_test.dart`, `test/map_filters_support_widget_test.dart`, `test/model_contract_test.dart`.
+
 - **Tarefa 20:** adicionados `test/model_contract_test.dart` para conversão de `Occurrence`/`Work`, `test/map_filters_support_widget_test.dart` para filtro e apoio pela interface e uma verificação de consulta pública visível mais rejeição de consulta irrestrita em `firebase/tests/firestore.rules.test.js`. Nenhuma regra ou índice foi alterado. A suíte Flutter existente também contém testes para formulário válido/inválido, Cloudinary, denúncia, indicadores, contraste, lista/mapa, login por papel do painel, obra/interdição e mudança de status com auditoria/notificação. Não foi possível executar a suíte nesta sessão.
 - **Tarefa 21:** criado `doc/roteiro-usabilidade.md` com perfis, tarefas cidadãs/gestor, métricas, tabela de registro e resumo de consentimento.
 - **Tarefa 22:** atualizado `README.md` com pré-requisitos, Firebase/FlutterFire, Cloudinary, Emulator, execução, migração, deploy, checklist de Console e ações manuais; criado `doc/manual.md` para cidadão e gestor.
@@ -42,7 +47,7 @@
 
 ### 4. Validação técnica observada nesta sessão
 
-- `flutter analyze`: **não executado** — o processo não encontrou `C:\Users\brend\Desktop\flutter\bin\flutter.bat` (exit code 1). `flutter test`: **não executado** pelo mesmo motivo. Resultado histórico no handoff da Etapa 3: 22 infos de depreciação Material e 31 testes passando; esse resultado não valida as mudanças atuais.
+- `dart format`, `flutter analyze` e `flutter test`: **não executados** — `dart` e `flutter` não foram encontrados no PATH (`where.exe` também não localizou executáveis). Resultado histórico não valida as mudanças atuais. `git diff --check` passou.
 - `npm.cmd run test:rules` em `firebase/`: **falhou antes de executar os testes**, exit code 1, com `spawn java ENOENT` / JDK ausente no PATH. O CLI também emitiu aviso de propriedade `flutter` desconhecida no `firebase.json`, arquivo que já tinha alteração local e foi preservado.
 - A integração com Emulator, logo, permanece pendente. Não foi executado build Web nesta sessão.
 - Modelo: Flutter com `StatefulWidget`/`setState`, `StreamBuilder`, serviços injetados e fakes (`fake_cloud_firestore`, `firebase_auth_mocks`). Não há Firebase real nos testes Flutter.
@@ -72,8 +77,15 @@ Há alterações preexistentes fora desta entrega em Gradle, `firebase.json`, pa
 
 ### 8. Próximo passo exato
 
-Disponibilizar Flutter/JDK e executar as validações pendentes. Corrigir falhas encontradas, registrar resultados reais e revisar o status da Etapa 4. Os commits das tarefas 20–22 já foram criados; registrar eventual correção em commit próprio. Não publicar regras nesta etapa sem necessidade; se qualquer regra/índice mudar após os testes, informar e publicar com o comando acima.
+Disponibilizar Flutter/Dart e, na raiz `olhar_urbano/`, executar `dart format lib/utils/helpers.dart lib/screens/map/map_page.dart lib/screens/profile/profile_page.dart test/model_contract_test.dart test/occurrence_service_test.dart test/map_filters_support_widget_test.dart`, `flutter analyze` e `flutter test`. Corrigir falhas reveladas e atualizar este handoff com os resultados. Depois, revisar o status da Etapa 4. Nenhuma regra ou índice foi alterado na Etapa 6.
 
 ### 9. Prompt de retomada
 
-Você está finalizando a Etapa 5 do Olhar Urbano. Leia `AGENTS.md`, `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`. Preserve as alterações locais existentes. Primeiro disponibilize Flutter 3.50.1 e JDK 11+, execute `flutter analyze`, `flutter test` e `cd firebase && npm.cmd run test:rules`, corrija falhas e atualize este handoff com resultados reais. Depois faça um commit por tarefa, selecionando apenas os arquivos correspondentes, sem `git add -A` ou `git commit -a`, e encerre com a entrega final.
+Você está continuando o Olhar Urbano. Leia `AGENTS.md`, `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`. Preserve alterações locais. Primeiro disponibilize Flutter/Dart e valide as alterações pendentes desta sessão com `dart format lib/main.dart`, `flutter analyze` e `flutter test`. O formulário usa Google Places, Geoapify ou Photon para sugestões, Nominatim para bairro reverso e Cloudinary para foto única (`photoUrl`). Veja D-020 e o plano desta melhoria. Depois revisite pendências da Etapa 4 e Emulator. Não faça commit sem instrução; selecione arquivos explicitamente se autorizado.
+
+### Continuidade adicional — busca e fotos (02/12/2026)
+
+- Atualizado `doc/PLAN.md` com diagnóstico, tarefas, riscos e critérios para a melhoria de localização/fotos.
+- Implementada classificação visual de sugestões de endereço e estabelecimento, captura de bairro fornecido por Geoapify/Photon, fallback reverso Nominatim e proteção contra resultados geocodificados atrasados. Edição manual do endereço invalida coordenadas e bairro anteriores.
+- Fotos já existentes permanecem com seleção câmera/galeria, compressão, prévia, remoção, progresso e Cloudinary unsigned. D-020 registra por que o campo continua singular para compatibilidade com regras e site.
+- `flutter analyze`, `flutter test` e `dart format lib/main.dart` foram tentados e não iniciaram: executáveis não encontrados no PATH. `git diff --check` foi a verificação disponível.

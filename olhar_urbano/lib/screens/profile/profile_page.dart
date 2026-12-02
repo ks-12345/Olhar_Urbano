@@ -586,7 +586,8 @@ class _CartaoOcorrencia extends StatelessWidget {
                 Text(
                   '${ocorrencia.bairro}\n'
                   'Registrada em ${formatarData(ocorrencia.criadoEm)}'
-                  '${ocorrencia.impacto == null ? '' : '\nImpacto: ${ocorrencia.impacto}'}'
+                  '${ocorrencia.impacto == null ? '' : '\nImpacto: '
+                      '${rotuloImpacto(ocorrencia.impacto!)}'}'
                   '\nApoios: ${ocorrencia.apoiosCount}',
                   style: const TextStyle(fontSize: 11, color: Colors.grey),
                 ),
