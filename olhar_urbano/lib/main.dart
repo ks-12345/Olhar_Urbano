@@ -591,6 +591,8 @@ class _Sugestao {
   final String subtitulo;
   final String enderecoCompleto;
   final String? placeId; // Google: coordenadas buscadas ao escolher
+  final String? bairro;
+  final bool estabelecimento;
   final double? latitude;
   final double? longitude;
 
@@ -599,6 +601,8 @@ class _Sugestao {
     required this.subtitulo,
     required this.enderecoCompleto,
     this.placeId,
+    this.bairro,
+    this.estabelecimento = false,
     this.latitude,
     this.longitude,
   });
@@ -647,6 +651,7 @@ class _ReportPageState extends State<ReportPage> {
   double? _latitude;
   double? _longitude;
   bool _buscandoLocalizacao = false;
+  int _revisaoLocalizacao = 0;
 
   // Autocomplete de endereço
   Timer? _debounce;
@@ -691,11 +696,13 @@ class _ReportPageState extends State<ReportPage> {
 
   // Chamado a cada letra digitada; espera o usuário parar um instante.
   void _aoDigitarEndereco(String texto) {
+    _revisaoLocalizacao++;
     // Editou o endereço: as coordenadas anteriores deixam de valer.
     if (_latitude != null || _longitude != null) {
       setState(() {
         _latitude = null;
         _longitude = null;
+        _bairroController.clear();
       });
     }
 
@@ -807,6 +814,14 @@ class _ReportPageState extends State<ReportPage> {
           subtitulo: secundario ?? '',
           enderecoCompleto: textoCompleto,
           placeId: previsao['placeId'] as String?,
+          estabelecimento:
+              (previsao['types'] as List<dynamic>? ?? []).any(
+                (type) => const {
+                  'establishment',
+                  'point_of_interest',
+                  'store',
+                }.contains(type),
+              ),
         ),
       );
     }
@@ -814,7 +829,7 @@ class _ReportPageState extends State<ReportPage> {
   }
 
   // Google Places API (New) - coordenadas do lugar escolhido
-  Future<void> _coordenadasGoogle(_Sugestao sugestao) async {
+  Future<void> _coordenadasGoogle(_Sugestao sugestao, int revisao) async {
     final uri = Uri.https(
       'places.googleapis.com',
       '/v1/places/${sugestao.placeId}',
@@ -826,7 +841,7 @@ class _ReportPageState extends State<ReportPage> {
           uri,
           headers: {
             'X-Goog-Api-Key': googlePlacesApiKey,
-            'X-Goog-FieldMask': 'location',
+          'X-Goog-FieldMask': 'location,addressComponents',
           },
         )
         .timeout(const Duration(seconds: 8));
@@ -836,8 +851,16 @@ class _ReportPageState extends State<ReportPage> {
     }
 
     final dados = jsonDecode(resposta.body) as Map<String, dynamic>;
-    _latitude = (dados['location']['latitude'] as num).toDouble();
-    _longitude = (dados['location']['longitude'] as num).toDouble();
+    final location = dados['location'] as Map<String, dynamic>?;
+    if (location == null ||
+        location['latitude'] is! num ||
+        location['longitude'] is! num) {
+      throw Exception('O resultado não possui coordenadas disponíveis.');
+    }
+    if (revisao == _revisaoLocalizacao) {
+      _latitude = (location['latitude'] as num).toDouble();
+      _longitude = (location['longitude'] as num).toDouble();
+    }
   }
 
   // Geoapify - plano gratuito, sem cartão
@@ -873,6 +896,11 @@ class _ReportPageState extends State<ReportPage> {
           enderecoCompleto: formatado,
           latitude: (props['lat'] as num).toDouble(),
           longitude: (props['lon'] as num).toDouble(),
+          bairro: props['suburb'] as String? ??
+              props['district'] as String? ??
+              props['neighbourhood'] as String?,
+          estabelecimento: (props['result_type'] as String? ?? '') == 'amenity' ||
+              (props['category'] as String? ?? '').startsWith('commercial'),
         ),
       );
     }
@@ -901,6 +929,7 @@ class _ReportPageState extends State<ReportPage> {
       final rua = props['street'] as String?;
       final numero = props['housenumber'] as String?;
       final nome = props['name'] as String?;
+      final tipo = props['type'] as String?;
 
       final titulo = rua != null
           ? (numero != null ? '$rua, $numero' : rua)
@@ -919,6 +948,15 @@ class _ReportPageState extends State<ReportPage> {
           enderecoCompleto: subtitulo.isEmpty ? titulo : '$titulo - $subtitulo',
           latitude: (coords[1] as num).toDouble(),
           longitude: (coords[0] as num).toDouble(),
+          bairro: props['district'] as String? ??
+              props['suburb'] as String? ??
+              props['neighbourhood'] as String?,
+          estabelecimento: nome != null &&
+              nome.trim().isNotEmpty &&
+              tipo != 'street' &&
+              tipo != 'house' &&
+              tipo != 'city' &&
+              tipo != 'district',
         ),
       );
     }
@@ -929,18 +967,20 @@ class _ReportPageState extends State<ReportPage> {
     _debounce?.cancel();
     FocusScope.of(context).unfocus();
 
+    final revisao = ++_revisaoLocalizacao;
     setState(() {
       _enderecoController.text = sugestao.enderecoCompleto;
       _sugestoes = [];
       _latitude = sugestao.latitude;
       _longitude = sugestao.longitude;
+      _bairroController.text = sugestao.bairro?.trim() ?? '';
     });
 
     // Google: as coordenadas vêm numa segunda chamada.
     if (sugestao.placeId != null) {
       try {
-        await _coordenadasGoogle(sugestao);
-        if (mounted) setState(() {});
+        await _coordenadasGoogle(sugestao, revisao);
+        if (mounted && revisao == _revisaoLocalizacao) setState(() {});
       } catch (error, stackTrace) {
         debugPrint(
           'Falha ao obter coordenadas do endereço: $error\n$stackTrace',
@@ -951,7 +991,9 @@ class _ReportPageState extends State<ReportPage> {
         _sessionToken = _novoSessionToken();
       }
     }
-    await _preencherBairroAutomaticamente();
+    if (revisao == _revisaoLocalizacao) {
+      await _preencherBairroAutomaticamente(revisao: revisao);
+    }
   }
 
   Future<void> _usarGPS() async {
@@ -1013,11 +1055,13 @@ class _ReportPageState extends State<ReportPage> {
       if (!mounted) return;
 
       setState(() {
+        _revisaoLocalizacao++;
         _latitude = posicao.latitude;
         _longitude = posicao.longitude;
         _enderecoController.text = endereco;
       });
-      await _preencherBairroAutomaticamente();
+      final revisao = _revisaoLocalizacao;
+      await _preencherBairroAutomaticamente(revisao: revisao);
 
       _mostrarMensagem('Localização obtida pelo GPS.');
     } catch (e) {
@@ -1114,7 +1158,7 @@ class _ReportPageState extends State<ReportPage> {
     return null;
   }
 
-  Future<void> _preencherBairroAutomaticamente() async {
+  Future<void> _preencherBairroAutomaticamente({int? revisao}) async {
     if (_bairroController.text.trim().isNotEmpty ||
         _latitude == null ||
         _longitude == null) {
@@ -1124,6 +1168,7 @@ class _ReportPageState extends State<ReportPage> {
     try {
       final bairro = await _buscarBairro(_latitude!, _longitude!);
       if (!mounted ||
+          (revisao != null && revisao != _revisaoLocalizacao) ||
           _bairroController.text.trim().isNotEmpty ||
           bairro == null ||
           bairro.trim().isEmpty) {
@@ -1526,9 +1571,19 @@ class _ReportPageState extends State<ReportPage> {
                           color: Colors.white,
                           child: ListTile(
                             dense: true,
-                            leading: const Icon(
-                              Icons.place_outlined,
+                            leading: Icon(
+                              sugestao.estabelecimento
+                                  ? Icons.storefront_outlined
+                                  : Icons.route_outlined,
                               color: AppColors.primary,
+                            ),
+                            trailing: Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                sugestao.estabelecimento
+                                    ? 'Estabelecimento'
+                                    : 'Endereço',
+                              ),
                             ),
                             title: Text(sugestao.titulo),
                             subtitle: sugestao.subtitulo.isEmpty

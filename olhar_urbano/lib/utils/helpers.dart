@@ -105,6 +105,19 @@ String rotuloCategoria(String categoryId) {
   }
 }
 
+String rotuloImpacto(String impacto) {
+  switch (impacto) {
+    case 'baixo':
+      return 'Baixo';
+    case 'medio':
+      return 'Médio';
+    case 'alto':
+      return 'Alto';
+    default:
+      return impacto;
+  }
+}
+
 class StatusChip extends StatelessWidget {
   final String status;
 

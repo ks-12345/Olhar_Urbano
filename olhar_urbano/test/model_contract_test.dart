@@ -24,6 +24,7 @@ void main() {
     expect(occurrence.status, 'registrada');
     expect(occurrence.visivel, isTrue);
     expect(occurrence.apoiosCount, 3);
+    expect(occurrence.impacto, isNull);
     expect(occurrence.temLocalizacao, isTrue);
   });
 
@@ -45,7 +46,7 @@ void main() {
     expect(work.id, 'work');
     expect(work.titulo, 'Calçada');
     expect(work.temLocalizacao, isTrue);
-    expect(work.periodoInicio, start);
-    expect(work.periodoFim, end);
+    expect(work.periodoInicio!.isAtSameMomentAs(start), isTrue);
+    expect(work.periodoFim!.isAtSameMomentAs(end), isTrue);
   });
 }

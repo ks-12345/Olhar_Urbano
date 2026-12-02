@@ -65,6 +65,15 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Decisão:** usar os valores `baixo`, `medio` e `alto` em `occurrences.impacto`. Representar pontos positivos na mesma coleção usando `categoryId: pontos_positivos`, com marcador/ícone e identificação próprios; não criar uma coleção paralela. O aviso de que relatos e apoios não são verificação oficial fica sempre visível no formulário e nos detalhes, sem checkbox, pois a documentação não exige ciência.
 - **Motivo:** escala curta, consistente com o formulário existente e sem afirmar que o impacto seja prioridade institucional; a classificação preserva o contrato único e reduz duplicação de dados.
 
+## D-020 — Busca de locais e limite de fotos no formulário
+
+- **Data:** 02/12/2026
+- **Divergência:** o pedido desta melhoria solicita uma ou mais fotos, mas o contrato compartilhado do Firestore e D-008 definem somente `photoUrl` (uma foto opcional por ocorrência). A documentação antiga menciona Firebase Storage, enquanto o código atual e D-008 usam Cloudinary unsigned.
+- **Decisão:** preservar o contrato compatível com o site: uma foto JPEG opcional, comprimida até 5 MB e salva como URL HTTPS em `photoUrl`, via Cloudinary unsigned. Manter ImagePicker (galeria/câmera) e não introduzir lista de URLs, Firebase Storage nem alteração de regras nesta entrega.
+- **Busca:** manter a ordem de provedores existente: Google Places quando `GOOGLE_PLACES_API_KEY` está configurada, senão Geoapify quando `GEOAPIFY_API_KEY` está configurada, senão Photon/OpenStreetMap. O bairro usa o campo fornecido pelo resultado quando existir; caso contrário usa reverse geocoding do Nominatim. Se não houver bairro, o campo manual permanece disponível e o envio continua exigindo um bairro informado.
+- **Motivo:** mudanças no número e no campo de fotos afetariam o modelo, regras, painel e site consumidor do mesmo Firebase. Reutilizar a busca e o Cloudinary evita introduzir um provedor ou configuração de armazenamento paralelos.
+- **Limitações:** provedores externos podem não retornar bairro ou resultados de estabelecimentos; Photon não exige chave, mas depende da disponibilidade pública. A escala de uma foto permanece até uma decisão coordenada de evolução do contrato compartilhado.
+
 ## D-010 — Contador transacional de apoios
 
 - **Data:** 29/11/2026

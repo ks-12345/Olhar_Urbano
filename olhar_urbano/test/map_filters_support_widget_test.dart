@@ -64,7 +64,9 @@ void main() {
     );
 
     await tester.pumpWidget(MaterialApp(
-      home: MapPage(firebaseAuth: auth, firestore: firestore),
+      home: Scaffold(
+        body: MapPage(firebaseAuth: auth, firestore: firestore),
+      ),
     ));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Lista'));
@@ -85,5 +87,33 @@ void main() {
           .data()?['apoiosCount'],
       1,
     );
+  });
+
+  testWidgets('detalhe da ocorrência exibe o impacto em português', (
+    tester,
+  ) async {
+    final firestore = FakeFirebaseFirestore();
+    await firestore.collection('occurrences').doc('o-impact').set({
+      'categoryId': 'infraestrutura',
+      'descricao': 'Calçada danificada bloqueia a passagem.',
+      'bairro': 'Centro',
+      'status': 'registrada',
+      'visivel': true,
+      'lat': -22.56,
+      'lng': -47.4,
+      'impacto': 'medio',
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: MapPage(firebaseAuth: MockFirebaseAuth(), firestore: firestore),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Lista'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Infraestrutura'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Impacto percebido: Médio'), findsOneWidget);
   });
 }

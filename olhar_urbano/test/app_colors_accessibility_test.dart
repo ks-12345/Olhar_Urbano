@@ -14,7 +14,7 @@ void main() {
     const foregrounds = [
       AppColors.primary,
       AppColors.secondary,
-      AppColors.orange,
+      AppColors.orangeText,
       AppColors.dark,
       AppColors.text,
     ];

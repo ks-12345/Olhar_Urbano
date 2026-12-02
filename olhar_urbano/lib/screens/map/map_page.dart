@@ -305,7 +305,7 @@ class _MapPageState extends State<MapPage> {
               if (impacto != null) ...[
                 const SizedBox(height: 12),
                 Text(
-                  'Impacto percebido: ${_rotuloImpacto(impacto)}',
+                  'Impacto percebido: ${rotuloImpacto(impacto)}',
                   style: const TextStyle(color: AppColors.text),
                 ),
               ],
@@ -809,12 +809,6 @@ class _MapPageState extends State<MapPage> {
   }
 }
 
-String _rotuloImpacto(String impacto) => switch (impacto) {
-  'baixo' => 'Baixo',
-  'medio' => 'Médio',
-  'alto' => 'Alto',
-  _ => impacto,
-};
 
 class _BotaoApoiar extends StatefulWidget {
   const _BotaoApoiar({
