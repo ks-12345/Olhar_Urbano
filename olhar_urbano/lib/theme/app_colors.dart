@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 
 // IDENTIDADE VISUAL
 class AppColors {
-  static const Color primary = Color(0xFF14594D);
-  static const Color secondary = Color(0xFF246F60);
-  static const Color background = Color(0xFFF5F7F6);
-  static const Color dark = Color(0xFF18332E);
-  static const Color orange = Color(0xFF8A4300);
-  static const Color text = Color(0xFF26332F);
+  // Cores principais
+  static const Color primary = Color(0xFF164A5B); // Azul petróleo
+  static const Color secondary = Color(0xFF4CAF72); // Verde
+  static const Color background = Color(0xFFF7F8FA); // Fundo
+  static const Color dark = Color(0xFF252525); // Texto
+  static const Color text = Color(0xFF252525); // Texto
+
+  // Cores de apoio
+  static const Color orange = Color(0xFFF5A623); // Laranja mascote
+  static const Color orangeDark = Color(0xFFD97818); // Laranja escuro
+  static const Color lightBlue = Color(0xFFDCEFF4); // Azul claro
+  static const Color yellow = Color(0xFFF4C542); // Amarelo
+  static const Color red = Color(0xFFD9534F); // Vermelho
 }

@@ -1,15 +1,1 @@
-{
-  "firestore": {
-    "rules": "firebase/firestore.rules",
-    "indexes": "firebase/firestore.indexes.json"
-  },
-  "emulators": {
-    "firestore": {
-      "port": 8080
-    },
-    "ui": {
-      "enabled": true,
-      "port": 4000
-    }
-  }
-}
+{"firestore":{"rules":"firebase/firestore.rules","indexes":"firebase/firestore.indexes.json"},"emulators":{"firestore":{"port":8080},"ui":{"enabled":true,"port":4000}},"flutter":{"platforms":{"android":{"default":{"projectId":"olharurbano-e9203","appId":"1:674381314334:android:fd717ec0251cdff5a9f10f","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"olharurbano-e9203","configurations":{"android":"1:674381314334:android:fd717ec0251cdff5a9f10f","ios":"1:674381314334:ios:28d5e94043232358a9f10f","macos":"1:674381314334:ios:28d5e94043232358a9f10f","web":"1:674381314334:web:32d076ee14398786a9f10f","windows":"1:674381314334:web:56b01b079ace55c4a9f10f"}}}}}}
