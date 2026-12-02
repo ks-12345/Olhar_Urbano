@@ -47,7 +47,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           );
         }
         if (!snapshot.hasData) {
-          return const Center(
+          return Center(
             child: Semantics(
               liveRegion: true,
               label: 'Carregando indicadores do painel',

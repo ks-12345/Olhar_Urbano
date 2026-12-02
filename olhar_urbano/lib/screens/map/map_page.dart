@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/occurrence_model.dart';
@@ -52,6 +53,8 @@ class _MapPageState extends State<MapPage> {
   bool _mostrarOcorrencias = true;
   bool _mostrarObras = true;
   bool _mostrarInterdicoes = true;
+  bool _modoLista = false;
+  LatLng? _localizacaoUsuario;
   bool _expandirFiltros = false;
   String? _filtroCategoria;
   String? _filtroStatus;
@@ -70,6 +73,37 @@ class _MapPageState extends State<MapPage> {
   );
 
   List<Occurrence> get _ocorrenciasFiltradas => _filtros.apply(_ocorrencias);
+
+  Future<void> _alternarLista(bool lista) async {
+    setState(() => _modoLista = lista);
+    if (!lista || _localizacaoUsuario != null) return;
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever ||
+          permission == LocationPermission.unableToDetermine ||
+          !await Geolocator.isLocationServiceEnabled()) {
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition();
+      if (mounted) {
+        setState(() => _localizacaoUsuario = LatLng(position.latitude, position.longitude));
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Não foi possível obter a localização para calcular distâncias: $error\n$stackTrace');
+    }
+  }
+
+  String _distanciaLabel(double? latitude, double? longitude) {
+    final origem = _localizacaoUsuario;
+    if (origem == null || latitude == null || longitude == null) return '';
+    final km = const Distance().as(
+      LengthUnit.Kilometer,
+      origem,
+      LatLng(latitude, longitude),
+    );
+    return km < 1 ? ' · ${(km * 1000).round()} m de distância' : ' · ${km.toStringAsFixed(1)} km de distância';
+  }
 
   List<LatLng> get _pontos => [
     if (_mostrarOcorrencias)
@@ -110,14 +144,19 @@ class _MapPageState extends State<MapPage> {
     required LatLng ponto,
     required Color cor,
     required IconData icone,
+    required String descricaoAcessivel,
     required VoidCallback aoTocar,
   }) {
     return Marker(
       point: ponto,
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       alignment: Alignment.topCenter,
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        label: descricaoAcessivel,
+        onTap: aoTocar,
+        child: GestureDetector(
         onTap: aoTocar,
         child: Stack(
           alignment: Alignment.topCenter,
@@ -128,6 +167,7 @@ class _MapPageState extends State<MapPage> {
               child: Icon(icone, color: Colors.white, size: 15),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -429,6 +469,7 @@ class _MapPageState extends State<MapPage> {
                     tooltip: _expandirFiltros ? 'Ocultar filtros' : 'Filtrar',
                     onPressed: () =>
                         setState(() => _expandirFiltros = !_expandirFiltros),
+                    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
                     icon: Icon(
                       _expandirFiltros ? Icons.expand_less : Icons.filter_list,
                     ),
@@ -444,6 +485,18 @@ class _MapPageState extends State<MapPage> {
               Wrap(
                 spacing: 6,
                 children: [
+                  ChoiceChip(
+                    label: const Text('Mapa'),
+                    avatar: const Icon(Icons.map_outlined),
+                    selected: !_modoLista,
+                    onSelected: (_) => _alternarLista(false),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Lista'),
+                    avatar: const Icon(Icons.view_list_outlined),
+                    selected: _modoLista,
+                    onSelected: (_) => _alternarLista(true),
+                  ),
                   FilterChip(
                     label: Text(
                       'Ocorrências (${_ocorrenciasFiltradas.length})',
@@ -572,21 +625,23 @@ class _MapPageState extends State<MapPage> {
                       _marcador(
                         ponto: LatLng(o.lat, o.lng),
                         cor: o.isPositive
-                            ? const Color(0xFF2E8B57)
+                            ? AppColors.secondary
                             : grupoStatus(o.status) == 'resolvida'
                             ? AppColors.primary
                             : const Color(0xFFD9534F),
                         icone: o.isPositive
                             ? Icons.thumb_up_alt
                             : iconeCategoria(o.categoryId),
+                        descricaoAcessivel: '${o.isPositive ? 'Ponto positivo' : 'Ocorrência ${o.categoryName}'}, status ${_status[o.status] ?? o.status}, bairro ${o.bairro}',
                         aoTocar: () => _detalhesOcorrencia(o),
                       ),
                   if (_mostrarObras)
                     for (final w in _obras.where((w) => w.temLocalizacao))
                       _marcador(
                         ponto: LatLng(w.lat, w.lng),
-                        cor: const Color(0xFFE08A1E),
+                        cor: AppColors.orange,
                         icone: Icons.construction,
+                        descricaoAcessivel: 'Obra ${w.titulo}, status ${w.status}, ${w.endereco}',
                         aoTocar: () => _detalhesObra(w),
                       ),
                   if (_mostrarInterdicoes)
@@ -595,6 +650,7 @@ class _MapPageState extends State<MapPage> {
                         ponto: LatLng(r.lat!, r.lng!),
                         cor: const Color(0xFF6A4C93),
                         icone: Icons.block,
+                        descricaoAcessivel: 'Interdição ${r.titulo}, status ${r.status}',
                         aoTocar: () => _detalhesInterdicao(r),
                       ),
                 ];
@@ -608,6 +664,56 @@ class _MapPageState extends State<MapPage> {
                         ConnectionState.waiting ||
                     snapObras.connectionState == ConnectionState.waiting ||
                     snapRoadBlocks.connectionState == ConnectionState.waiting;
+
+                if (_modoLista) {
+                  final itens = <Widget>[
+                    if (_mostrarOcorrencias)
+                      for (final o in ocorrencias)
+                        Card(
+                          child: ListTile(
+                            leading: Icon(o.isPositive ? Icons.thumb_up_alt_outlined : iconeCategoria(o.categoryId)),
+                            title: Text(o.categoryName),
+                            subtitle: Text('${o.bairro.isEmpty ? 'Endereço não informado' : o.bairro}\nStatus: ${_status[o.status] ?? o.status}${_distanciaLabel(o.lat, o.lng)}'),
+                            isThreeLine: true,
+                            onTap: () => _detalhesOcorrencia(o),
+                          ),
+                        ),
+                    if (_mostrarObras)
+                      for (final w in _obras)
+                        Card(child: ListTile(leading: const Icon(Icons.construction), title: Text(w.titulo), subtitle: Text('${w.endereco.isEmpty ? 'Endereço não informado' : w.endereco}\nStatus: ${w.status}${_distanciaLabel(w.lat, w.lng)}'), isThreeLine: true, onTap: () => _detalhesObra(w))),
+                    if (_mostrarInterdicoes)
+                      for (final r in _interdicoes)
+                        Card(child: ListTile(leading: const Icon(Icons.block), title: Text(r.titulo), subtitle: Text('Endereço não informado\nStatus: ${r.status}${_distanciaLabel(r.lat, r.lng)}'), isThreeLine: true, onTap: () => _detalhesInterdicao(r))),
+                  ];
+                  if (erro) {
+                    return Column(children: [
+                      _filtrosCard(false),
+                      Expanded
+                      (child: Center(
+                        child: Semantics(liveRegion: true, 
+                      child: Text('Não foi possível carregar os dados. Verifique a conexão e tente novamente.')))),
+                    ]);
+                  }
+                  if (carregando && snapOcorrencias.data == null && snapObras.data == null && snapRoadBlocks.data == null) {
+                    return Column(children: [
+                      _filtrosCard(true),
+                    Expanded(child: Center(child: Semantics(liveRegion: true, label: 'Carregando ocorrências, obras e interdições', child: CircularProgressIndicator()))),
+                    ]);
+                  }
+                  if (itens.isEmpty) {
+                    return Column(children: [
+                      _filtrosCard(false),
+                      Expanded(child: Center(child: Semantics(liveRegion: true, child: Text('Nenhum registro encontrado com os filtros selecionados.')))),
+                    ]);
+                  }
+                  return Column(children: [
+                    _filtrosCard(carregando),
+                    Expanded(child: Semantics(
+                      label: 'Lista de ocorrências, obras e interdições',
+                      child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: itens),
+                    )),
+                  ]);
+                }
 
                 return Stack(
                   children: [
