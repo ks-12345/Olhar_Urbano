@@ -1,97 +1,79 @@
-## HANDOFF: Etapa 3 concluída
-**Data/hora e último commit de implementação:** 29/11/2026 (horário não registrado), `4592905 feat: implementar painel institucional web`. Este handoff foi registrado em commit separado.
+## HANDOFF: Etapa 5 executada; validação final pendente
+**Data:** 02/12/2026. Commits da Etapa 5: `34c6957 test: ampliar cobertura de modelos e widgets`; `233ac26 docs: adicionar roteiro de usabilidade`; `68ea32d docs: atualizar README e manual operacional`. Este handoff foi registrado em commit separado. A validação final depende de Flutter/JDK disponíveis.
 
-### 1. Progresso
+### 1. Progresso das 22 tarefas
 
-- Tarefa 1 — [x] contrato e migração implementados; análise/testes Flutter verificados. [~] Testes de regras no Emulator pendentes por falta de JDK 11+.
-- Tarefa 2 — [x] roles `citizen`, `manager` e `admin` e bloqueio de autopromoção implementados; validação Flutter concluída. [~] Testes de regras no Emulator pendentes.
-- Tarefa 3 — [x] regras versionadas e analisadas por sintaxe/testes existentes. [~] Regras alteradas na Etapa 3 precisam ser publicadas; Emulator pendente.
-- Tarefa 4 — [x] índices e testes das regras versionados; JSON e sintaxe JavaScript validados. [~] Testes do Emulator pendentes.
-- Tarefa 5 — [x] foto opcional via Cloudinary, compressão, limite, progresso, tratamento de erro e permissões implementados. [~] Preset unsigned e testes das regras ainda dependem de ações manuais.
-- Tarefa 6 — [x] impacto obrigatório implementado, persistido e exibido. [~] Testes das regras no Emulator pendentes.
-- Tarefa 7 — [x] aviso de relato comunitário exibido no formulário e nos detalhes.
-- Tarefa 8 — [x] pontos positivos implementados em `occurrences`, com ícone distinto e listagem no perfil.
-- Tarefa 9 — [x] apoios determinísticos e transacionais, contador e bloqueio de duplicidade implementados. [~] Testes das regras no Emulator pendentes.
-- Tarefa 10 — [x] filtros, estados e índices implementados. A consulta do app cidadão ainda filtra no cliente sobre as 500 ocorrências visíveis mais recentes.
-- Tarefa 11 — [x] leitura pública e exibição de interdições implementadas; cadastro/edição ficou para o painel da Etapa 3 e agora está disponível nele.
-- Tarefa 12 — [x] central privada de notificações implementada; criação pelo painel agora grava notificações de status atomicamente com a auditoria.
-- Tarefa 13 — [x] aviso e documentação de privacidade implementados; nenhuma tela pública revela dados pessoais do autor e não há relato anônimo.
-- Tarefa 14 — [x] indicadores públicos por período, categoria, status e bairro implementados e testados.
-- Tarefa 15 — [x] denúncias, moderação e auditoria imutável implementadas; [~] testes das regras por papel aguardam o Emulator.
-- Tarefa 16 — [x] painel Flutter Web implementado, widget/service tests e build Web passaram; [~] publicar as regras/índices atualizados e executar os testes no Emulator.
-- Tarefa 17 — [ ] acessibilidade geral não iniciada.
-- Tarefa 18 — [ ] alternativa textual ao mapa não iniciada.
-- Tarefa 19 — [ ] documentação de acessibilidade não iniciada.
-- Tarefa 20 — [~] testes unitários e de widget foram ampliados ao longo das Etapas 1–3; os testes de regras no Emulator e uma rodada final de integração da Etapa 5 ainda faltam.
-- Tarefa 21 — [ ] roteiro de usabilidade não iniciado.
-- Tarefa 22 — [~] README e instruções operacionais atualizados; manual final permanece para a Etapa 5.
+- Tarefa 1 — [x] contrato e migração implementados conforme handoff anterior; migração remota não foi executada nesta sessão.
+- Tarefa 2 — [x] roles `citizen`, `manager`, `admin` e prevenção de autopromoção implementadas.
+- Tarefa 3 — [~] regras versionadas; publicação e execução no Emulator pendentes.
+- Tarefa 4 — [~] índices e testes de regras versionados; execução no Emulator pendente.
+- Tarefa 5 — [x] envio de foto opcional via Cloudinary implementado; preset e credenciais de execução dependem de configuração manual.
+- Tarefa 6 — [x] impacto implementado.
+- Tarefa 7 — [x] aviso de relato comunitário implementado.
+- Tarefa 8 — [x] pontos positivos implementados em `occurrences`.
+- Tarefa 9 — [x] apoio determinístico e contador transacional implementados; validação no Emulator pendente.
+- Tarefa 10 — [x] filtros implementados; consulta cidadã continua limitada às 500 ocorrências visíveis mais recentes conforme D-011.
+- Tarefa 11 — [x] consulta de obras/interdições e cadastro de gestão implementados; geometria de trecho permanece fora do MVP.
+- Tarefa 12 — [x] notificações internas implementadas; sem push.
+- Tarefa 13 — [x] privacidade mínima implementada; não há relato anônimo.
+- Tarefa 14 — [x] indicadores implementados; custo crescente de leitura permanece documentado em D-017.
+- Tarefa 15 — [x] denúncia, moderação e auditoria implementadas; regras não foram validadas no Emulator nesta sessão.
+- Tarefa 16 — [x] painel institucional implementado; operação real exige configuração e conta elevada.
+- Tarefa 17 — [~] melhorias de acessibilidade presentes no código e documentação local; validação final Flutter/leitor de tela não confirmada nesta sessão.
+- Tarefa 18 — [~] alternativa textual ao mapa presente; testes específicos existentes, mas não executados nesta sessão.
+- Tarefa 19 — [~] `doc/acessibilidade.md` presente como alteração local; conclusão/verificação da Etapa 4 não pôde ser confirmada pelo handoff de origem, que estava na Etapa 3.
+- Tarefa 20 — [~] cobertura unitária/widget existente e ampliada com testes de conversão de modelos; teste de consulta pública por `visivel == true` acrescentado aos testes do Emulator. Flutter e Emulator não executaram nesta sessão.
+- Tarefa 21 — [x] roteiro de usabilidade criado em `doc/roteiro-usabilidade.md`; recrutamento e sessões são ações manuais.
+- Tarefa 22 — [x] README operacional e manual cidadão/gestor criados/atualizados.
 
-### 2. O que foi feito nesta etapa
+### 2. Trabalho desta etapa
 
-- Tarefa 14 — commit `989a8cf feat: adicionar indicadores públicos de ocorrências`. O serviço usa `count()` para totais por período e percorre todas as ocorrências visíveis em páginas para agrupar categoria, status e bairro. A tela trata carregamento, vazio, erro e atualização; não expõe identidade do autor. A estratégia de leituras no plano Spark está em D-017.
-- Tarefa 15 — commit `aa8c9cd feat: adicionar denúncias e auditoria de moderação`. Criada a coleção privada `reports`, com ID determinístico por ocorrência/denunciante; ações de status e visibilidade geram auditoria atômica e imutável. Spam e duplicidade ocultam o relato. Mesclagem ficou fora do MVP.
-- Tarefa 16 — commit `4592905 feat: implementar painel institucional web`. Criado o entrypoint [main_admin.dart](../lib/admin/main_admin.dart), login com autorização por `manager`/`admin`, bloqueio explícito de `citizen`, dashboard, consultas paginadas de 25 documentos, filtros de ocorrências incluindo ocultas, fila de denúncias e gestão de obras/interdições. Mudanças de status gravam ocorrência, auditoria e notificação ao autor na mesma transação.
-- Arquivos principais de T16: [admin_app.dart](../lib/admin/admin_app.dart), páginas em `lib/admin/`, [institutional_panel_service.dart](../lib/services/institutional_panel_service.dart), [occurrence_moderation_service.dart](../lib/services/occurrence_moderation_service.dart), [firestore.rules](../firebase/firestore.rules), [firestore.indexes.json](../firebase/firestore.indexes.json) e seus testes.
-- Foram adicionados testes de painel com `fake_cloud_firestore`/mocks para papéis, navegação, cadastro/edição de obra e interdição e mudança de status com auditoria/notificação.
-- A configuração local `lib/firebase_options.dart` não foi versionada; foi adicionada ao `.gitignore` e o README documenta sua geração com FlutterFire.
+- **Tarefa 20:** adicionados `test/model_contract_test.dart` para conversão de `Occurrence`/`Work`, `test/map_filters_support_widget_test.dart` para filtro e apoio pela interface e uma verificação de consulta pública visível mais rejeição de consulta irrestrita em `firebase/tests/firestore.rules.test.js`. Nenhuma regra ou índice foi alterado. A suíte Flutter existente também contém testes para formulário válido/inválido, Cloudinary, denúncia, indicadores, contraste, lista/mapa, login por papel do painel, obra/interdição e mudança de status com auditoria/notificação. Não foi possível executar a suíte nesta sessão.
+- **Tarefa 21:** criado `doc/roteiro-usabilidade.md` com perfis, tarefas cidadãs/gestor, métricas, tabela de registro e resumo de consentimento.
+- **Tarefa 22:** atualizado `README.md` com pré-requisitos, Firebase/FlutterFire, Cloudinary, Emulator, execução, migração, deploy, checklist de Console e ações manuais; criado `doc/manual.md` para cidadão e gestor.
+- Este handoff substitui o estado anterior, que ainda indicava Etapa 3.
 
-### 3. Decisões tomadas
+### 3. Decisões e divergências
 
-- D-017 — totais por período usam consultas agregadas `count()`; agrupamentos completos percorrem ocorrências visíveis em páginas de 200, sem reutilizar o limite de 500 do mapa. A atualização não é uma transação e o custo de leituras cresce com o volume no plano Spark.
-- D-018 — denúncias usam `reports/{occurrenceId}_{reporterId}`, motivo obrigatório e estados `pendente|analisada|descartada`. Moderação/auditoria registra `status`, `visivel` e `moderationStatus`; mesclagem não está no escopo documentado.
-- D-019 — painel usa paginação de 25 documentos e notificação de status atômica com ocorrência/auditoria; `lastNotificationId` permite às regras exigir que a notificação seja criada no mesmo commit. Índices compostos: `occurrences(categoryId ASC, status ASC, criadoEm DESC)` e `reports(status ASC, criadoEm DESC)`.
-- D-014 permanece vigente: testes de regras foram escritos, mas não executados no Emulator sem JDK 11+; o comando manual é `cd firebase && npm.cmd run test:rules`.
+- Não houve alteração em regras ou índices nesta etapa. A publicação continua pendente devido a mudanças anteriores, conforme D-018/D-019.
+- D-014 permanece: testes de regra não são considerados aprovados sem execução no Emulator.
+- O caminho Flutter fornecido (`C:\Users\brend\Desktop\flutter\bin\flutter.bat`) não existe neste ambiente, embora tenha sido verificado. Não migrei para `material_ui`.
+- O handoff anterior não documentava a conclusão da Etapa 4. Por isso tarefas 17–19 ficam parciais até uma validação de acessibilidade e uma conferência do histórico dessa etapa.
 
-### 4. Estado técnico atual
+### 4. Validação técnica observada nesta sessão
 
-- Flutter 3.50.1 / Dart 3.14.0.
-- `flutter analyze`: **22 infos**, todas de depreciação do import `package:flutter/material.dart`; **0 warnings e 0 erros**. A CLI retornou código 1 por causa dessas infos. Não migrar para `material_ui`.
-- `flutter test --reporter=compact`: **31 testes passaram, 0 falhas**. O teste focado `flutter test test/admin_app_test.dart` também passou: 5 testes.
-- `flutter build web --no-pub -t lib/admin/main_admin.dart`: passou.
-- `node --check firebase/tests/firestore.rules.test.js`, validação JSON de `firebase/firestore.indexes.json` e `git diff --check`: passaram.
-- Testes do Firebase Emulator: **não executados**. Não afirmar validação das regras; falta JDK 11+.
-- Padrões: telas usam `StatefulWidget`/`setState`, `StreamBuilder` e serviços Firebase injetados por construtor. O entrypoint do painel inicializa Firebase após `WidgetsFlutterBinding.ensureInitialized()`.
-- Entrada do painel: `flutter run -d edge -t lib/admin/main_admin.dart`.
-- Roles: `citizen`, `manager`, `admin`. O primeiro perfil elevado é criado manualmente no Console.
-- Coleções oficiais e campos principais:
+- `flutter analyze`: **não executado** — o processo não encontrou `C:\Users\brend\Desktop\flutter\bin\flutter.bat` (exit code 1). `flutter test`: **não executado** pelo mesmo motivo. Resultado histórico no handoff da Etapa 3: 22 infos de depreciação Material e 31 testes passando; esse resultado não valida as mudanças atuais.
+- `npm.cmd run test:rules` em `firebase/`: **falhou antes de executar os testes**, exit code 1, com `spawn java ENOENT` / JDK ausente no PATH. O CLI também emitiu aviso de propriedade `flutter` desconhecida no `firebase.json`, arquivo que já tinha alteração local e foi preservado.
+- A integração com Emulator, logo, permanece pendente. Não foi executado build Web nesta sessão.
+- Modelo: Flutter com `StatefulWidget`/`setState`, `StreamBuilder`, serviços injetados e fakes (`fake_cloud_firestore`, `firebase_auth_mocks`). Não há Firebase real nos testes Flutter.
+- Roles: `citizen`, `manager`, `admin`. Coleções e campos canônicos estão listados em README e D-016; `lib/utils/firestore_collections.dart` centraliza os nomes.
 
-| Coleção | Campos principais |
-| --- | --- |
-| `users` | `nome`, `email`, `role`, `fcmToken?`, `criadoEm` |
-| `occurrences` | `userId`, `categoryId`, `descricao`, `photoUrl?`, `lat`, `lng`, `bairro`, `status`, `visivel`, `previsaoResolucao?`, `criadoEm`, `atualizadoEm`, `impacto?`, `apoiosCount?`, `moderationStatus?`, `lastAuditLogId?`, `lastNotificationId?` |
-| `works` | `titulo`, `descricao`, `endereco?`, `lat`, `lng`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
-| `categories` | `nome`, `icone`, `cor`, `ativa` |
-| `statuses` | `nome`, `cor`, `ordem` |
-| `supports` | `occurrenceId`, `userId`, `criadoEm` |
-| `road_blocks` | `titulo`, `descricao`, `lat?`, `lng?`, `periodo?`, `status`, `criadoPor`, `criadoEm` |
-| `notifications` | `userId`, `occurrenceId`, `mensagem`, `lida`, `criadoEm` |
-| `audit_logs` | `actorId`, `action`, `targetCollection`, `targetId`, `criadoEm`, `before`, `after` |
-| `reports` | `occurrenceId`, `reporterId`, `motivo`, `status`, `criadoEm` |
+### 5. Critérios finais de aceite
 
-- Configuração sem segredos: `CLOUDINARY_CLOUD_NAME` e `CLOUDINARY_UPLOAD_PRESET` via `--dart-define`. O arquivo `lib/firebase_options.dart` é gerado localmente por `flutterfire configure` e não é versionado.
+- Fluxos das 22 tarefas: implementados em código/documentação segundo estado acima; tarefas 3–4 e 17–20 seguem parciais por validações pendentes.
+- Contrato único de dados: documentado e centralizado conforme commits anteriores; não foi possível executar uma nova checagem global nesta sessão.
+- Regras e índices versionados: sim, segundo handoff anterior; **testes no Emulator não passaram nem foram executados** nesta sessão.
+- `flutter analyze` sem erros/avisos e `flutter test` verde: **não verificado** nesta sessão; portanto critério pendente.
+- Fluxo ponta a ponta cidadão → foto/ocorrência → apoio → status pelo gestor → notificação/auditoria: implementado por componentes conforme testes existentes e logs atômicos, mas **não validado ponta a ponta contra Firebase/Emulator nesta sessão**.
 
-### 5. Problemas e riscos em aberto
+### 6. Problemas, riscos e ações manuais
 
-- Regras e índices mudaram na Tarefa 16 e ainda precisam ser publicados. Até a publicação, o painel pode não conseguir executar as escritas protegidas pelas regras novas.
-- Testes das regras no Emulator continuam pendentes por falta de JDK 11+; a checagem de sintaxe JavaScript não substitui esses testes.
-- Indicadores consultam todas as ocorrências visíveis em páginas a cada atualização; acompanhar leituras/custo no plano Spark. As consultas agregadas e a leitura paginada podem divergir momentaneamente durante novas gravações.
-- Upload de fotos depende do preset Cloudinary unsigned; uploads unsigned não são vinculados à autenticação Firebase.
-- O período de retenção/exclusão automática de contas, relatos, fotos e notificações continua sem definição institucional.
-- `git status` ainda contém arquivos locais não incluídos no commit, incluindo mudança em `firebase/package.json`, `firebase/package-lock.json` e arquivos de plataformas/configuração Flutter. Foram preservados; inspecionar antes de futuros commits e não os descartar em lote. Nenhuma alteração do repositório pai fora de `olhar_urbano` foi incluída.
+1. Disponibilizar Flutter 3.50.1/Dart 3.14.0 no ambiente e executar na raiz do app: `flutter analyze` e `flutter test`.
+2. Disponibilizar JDK 11+ no `PATH`; em `firebase/`, executar `npm.cmd install` (se necessário) e `npm.cmd run test:rules`. Corrigir eventuais falhas reveladas; não houve mudança de regras nesta etapa.
+3. Publicar as regras/índices previamente alterados para `olharurbano-e9203` após a validação: `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
+4. Rodar FlutterFire configure, criar preset unsigned Cloudinary e primeiro perfil de gestão conforme README.
+5. Realizar sessões de usabilidade; revisar consentimento com a orientação e definir contato/prazo de retenção antes de recrutamento formal.
+6. Confirmar a validação da Etapa 4 (leitor de tela, foco e contraste) e fechar tarefas 17–19.
+7. Avaliar retenção de contas, relatos, fotos e notificações; custo dos indicadores aumenta com o volume.
 
-### 6. Ações manuais pendentes
+### 7. Estado do workspace e commits
 
-1. Instalar JDK 11 ou superior e, a partir de `olhar_urbano`, executar `cd firebase && npm.cmd run test:rules`. Os testes estão escritos, mas ainda não rodaram.
-2. Publicar as regras e índices alterados para `olharurbano-e9203`: `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`. As regras de `occurrences` agora exigem auditoria e uma notificação nova no mesmo commit quando o status muda, por meio de `lastAuditLogId`/`lastNotificationId`; as regras de `reports` e `audit_logs` cobrem denúncias e logs imutáveis por papel. Índices novos: `occurrences(categoryId ASC, status ASC, criadoEm DESC)` e `reports(status ASC, criadoEm DESC)`.
-3. Criar um preset **unsigned** no Cloudinary, definir formatos/limites e executar o app com `--dart-define=CLOUDINARY_CLOUD_NAME=... --dart-define=CLOUDINARY_UPLOAD_PRESET=...`. Não criar nem adicionar API secret ao app.
-4. Criar o primeiro usuário `manager` ou `admin` no Firebase Authentication e documento `users/{uid}` com `nome`, `email`, `role` e `criadoEm` pelo Console. O passo a passo está em [firebase/README.md](../firebase/README.md).
-5. Se o arquivo local `lib/firebase_options.dart` não existir, executar `dart pub global activate flutterfire_cli` e `flutterfire configure` na raiz do app; selecionar `olharurbano-e9203` e as plataformas necessárias.
-6. Executar o painel com `flutter run -d edge -t lib/admin/main_admin.dart` após configurar Firebase e criar um perfil elevado.
+Há alterações preexistentes fora desta entrega em Gradle, `firebase.json`, painel/mapa/tema, registrants de plataformas, `pubspec.lock`, `android/app/google-services.json`, `doc/acessibilidade.md`, `test/map_text_alternative_test.dart` e `manual.md` na raiz do repositório pai. Foram preservadas e não incluídas nos commits da Etapa 5. Não altere `firebase/package.json`/lock sem aviso. Os commits desta etapa usaram arquivos explicitamente selecionados; não usar `git add -A` nem `git commit -a`.
 
-### 7. Próximo passo exato
+### 8. Próximo passo exato
 
-Iniciar a **Etapa 4, tarefa 17: melhorias gerais de acessibilidade**, somente após receber/autorização para os critérios detalhados dessa etapa. Não iniciar agora. Próximos alvos prováveis: widgets e telas em `lib/`, testes de acessibilidade e, depois, `doc/acessibilidade.md`. Ao concluir a Etapa 4, executar `flutter analyze` e `flutter test` e registrar o estado em um novo handoff.
+Disponibilizar Flutter/JDK e executar as validações pendentes. Corrigir falhas encontradas, registrar resultados reais e revisar o status da Etapa 4. Os commits das tarefas 20–22 já foram criados; registrar eventual correção em commit próprio. Não publicar regras nesta etapa sem necessidade; se qualquer regra/índice mudar após os testes, informar e publicar com o comando acima.
 
-### 8. Prompt de retomada
+### 9. Prompt de retomada
 
-Você está continuando um projeto Flutter/Firebase. Leia `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`, depois continue a partir da tarefa 17 sem refazer o que está marcado como concluído. Não inicie tarefas posteriores à Etapa 4 nem faça alterações fora do escopo autorizado.
+Você está finalizando a Etapa 5 do Olhar Urbano. Leia `AGENTS.md`, `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`. Preserve as alterações locais existentes. Primeiro disponibilize Flutter 3.50.1 e JDK 11+, execute `flutter analyze`, `flutter test` e `cd firebase && npm.cmd run test:rules`, corrija falhas e atualize este handoff com resultados reais. Depois faça um commit por tarefa, selecionando apenas os arquivos correspondentes, sem `git add -A` ou `git commit -a`, e encerre com a entrega final.
