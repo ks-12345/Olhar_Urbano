@@ -1,4 +1,5 @@
 const {readFileSync} = require('node:fs');
+const assert = require('node:assert/strict');
 const {after, afterEach, before, beforeEach, test} = require('node:test');
 const {
   assertFails,
@@ -10,8 +11,12 @@ const {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  collection,
+  query,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } = require('firebase/firestore');
 
@@ -490,6 +495,15 @@ test('visitante lê somente o conteúdo público', async () => {
   await assertFails(getDoc(doc(db, 'occurrences/occurrence-hidden')));
   await assertFails(getDoc(doc(db, 'supports/occurrence-1_other')));
   await assertFails(getDoc(doc(db, 'reports/occurrence-1_citizen')));
+
+  // Firestore Rules não filtram os resultados: a própria consulta pública
+  // precisa limitar o conjunto aos documentos visíveis.
+  const visible = await getDocs(
+    query(collection(db, 'occurrences'), where('visivel', '==', true)),
+  );
+  assert.equal(visible.docs.length, 1);
+  assert.equal(visible.docs[0].id, 'occurrence-1');
+  await assertFails(getDocs(collection(db, 'occurrences')));
 });
 
 test('visitante não grava em coleções públicas', async () => {
