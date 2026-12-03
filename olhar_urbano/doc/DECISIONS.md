@@ -171,3 +171,11 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Mapeamento de status em Minhas ocorrências:** `registrada` → `Aguardando análise`; `em_analise` → `Em análise`; `em_andamento` → `Em andamento`; `resolvida` → `Resolvida`. Os filtros são `Todas`, `Em análise` (somente `em_analise`) e `Resolvidas` (somente `resolvida`); outros estados permanecem disponíveis em `Todas`. A lista continua acessível em Meu perfil.
 - **Navegação:** as cinco abas passam a ser Início, Mapa, Relatar, Avisos e Configurações. Obras, indicadores e perfil/histórico ficam acessíveis na Home ou em Configurações. Não foram alterados dados nem regras Firebase.
 - **Referências visuais:** as dez capturas de `doc/figma/` foram abertas e revisadas; orientaram splash, autenticação, home, mapa, detalhe, relato, ocorrências, notificações e configurações.
+
+
+## D-022 - Configuração cliente Firebase local
+
+- **Data:** 03/12/2026
+- **Decisão:** arquivos gerados pelo FlutterFire (`lib/firebase_options.dart` e `android/app/google-services.json`) ficam locais e ignorados pelo Git. A configuração Android continua no checkout local; em clones novos, executar `flutterfire configure --project=olharurbano-e9203`.
+- **Segurança:** o arquivo Android contém configuração cliente e chave pública de identificação do Firebase, não um segredo de servidor. Restringir a chave aos aplicativos/APIs necessários no Console. Nenhuma chave Cloudinary secreta deve existir no app; o upload usa apenas preset unsigned.
+- **Motivo:** manter configuração por clone fora do histórico versionado e exigir geração explícita para cada ambiente. O arquivo já esteve em commits anteriores; esta decisão não reescreve o histórico Git.

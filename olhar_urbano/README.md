@@ -26,7 +26,7 @@ MVP Flutter/Firebase para registrar ocorrências urbanas colaborativas, consulta
    flutterfire configure --project=olharurbano-e9203
    ```
 
-   Selecione as plataformas usadas. Confira Authentication por e-mail/senha e Cloud Firestore no Console. Não publique nem adicione credenciais privadas ao repositório.
+   O FlutterFire CLI gera `lib/firebase_options.dart` e a configuração Android local `android/app/google-services.json`; ambos são ignorados pelo Git. Confira Authentication por e-mail/senha e Cloud Firestore no Console. Nunca versione credenciais privadas.
 
 3. Configure fotos sem API secret. No Console Cloudinary, crie preset **Unsigned**, restrinja formatos e tamanho de upload e passe os dois valores ao iniciar:
 
