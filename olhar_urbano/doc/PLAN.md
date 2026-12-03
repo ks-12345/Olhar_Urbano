@@ -112,3 +112,10 @@ O `flutter analyze` reportou 8 informações de depreciação em `package:flutte
 - **17 Acessibilidade:** [~] alvos Material com espacamento de toque, foco/contorno visivel, navegacao do painel por ordem de leitura, estados de erro/carregamento anunciados, icones de status no mapa e teste de contraste foram implementados/cobertos. `flutter analyze`/`flutter test` ainda nao executaram; TalkBack, VoiceOver e verificacao manual de foco/ampliacao continuam pendentes.
 - **18 Lista textual:** [~] ocorrencias, obras e interdicoes usam o mesmo estado/filtros do mapa; testes cobrem categorias, status e bairro. A distancia e mostrada quando o app consegue obter localizacao. Testes ainda nao executaram.
 - **19 Documentacao:** checklist manual e limites de verificacao estao em `doc/acessibilidade.md`.
+
+
+## Fase B - Etapa 5 (tarefas 20 a 22)
+
+- **20 Testes:** [~] a suite existente cobre models, servicos, validacoes, filtros, contraste, telas Flutter e regras Firestore. Inventario observado nesta sessao: 45 casos Dart em 20 arquivos e 16 casos de regras. `node --check` passou para `firebase/tests/firestore.rules.test.js` e `tools/migrate_firestore.js`; Flutter e Emulator nao executaram por falta de Flutter e Java no PATH.
+- **21 Usabilidade:** [~] `doc/roteiro-usabilidade.md` cobre perfis cidadao/gestor, tarefas, metricas (sucesso, tempo, erros e SUS), modelo de registro e consentimento resumido. Recrutamento e aplicacao sao manuais.
+- **22 Manual/README:** [~] `README.md` e `doc/manual.md` descrevem pre-requisitos, FlutterFire, Cloudinary, Emulator, execucao do app/painel, migracao, deploy, checklist do Console e acoes manuais. Configuracao real e publicacao continuam manuais.
