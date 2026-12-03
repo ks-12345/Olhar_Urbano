@@ -1,91 +1,52 @@
-## HANDOFF: Etapa 6 — Impacto implementada; validação pendente
-**Data:** 02/12/2026. Etapas anteriores: commits `34c6957 test: ampliar cobertura de modelos e widgets`, `233ac26 docs: adicionar roteiro de usabilidade` e `68ea32d docs: atualizar README e manual operacional`. Flutter/Dart não estão disponíveis no PATH deste ambiente; a validação desta etapa ainda precisa ser executada localmente.
+## HANDOFF: Fase C implementada; valida??o pendente
+**Data/hora e ?ltimo commit:** 03/12/2026; `5da83d9 feat: aplicar identidade visual fase C`.
 
-### 1. Progresso das 22 tarefas
+### 1. Progresso
+Checklist das 22 tarefas anteriores:
+- Tarefas 1?2: [x] contrato can?nico e roles citizen/manager/admin implementados.
+- Tarefas 3?4: [~] regras, ?ndices e testes versionados; deploy e execu??o no Emulator continuam pendentes conforme D-014/D-018/D-019.
+- Tarefas 5?16: [x] funcionalidades das etapas 2 e 3 implementadas; configura??o de servi?os e valida??o remota s?o a??es manuais descritas no handoff anterior.
+- Tarefas 17?19: [~] acessibilidade e alternativa textual presentes; valida??o Flutter e testes humanos com leitores de tela/teclado ainda pendentes.
+- Tarefa 20: [~] testes unit?rios/widget e Emulator escritos; a execu??o Flutter/Emulator n?o foi confirmada nesta sess?o.
+- Tarefas 21?22: [x] roteiro de usabilidade, README e manual presentes.
+- Tarefa 23 (Fase C): [~] altera??es implementadas no commit acima; `flutter analyze` e `flutter test` n?o executaram neste ambiente, portanto a conclus?o depende da valida??o local.
 
-- Tarefa 1 — [x] contrato e migração implementados conforme handoff anterior; migração remota não foi executada nesta sessão.
-- Tarefa 2 — [x] roles `citizen`, `manager`, `admin` e prevenção de autopromoção implementadas.
-- Tarefa 3 — [~] regras versionadas; publicação e execução no Emulator pendentes.
-- Tarefa 4 — [~] índices e testes de regras versionados; execução no Emulator pendente.
-- Tarefa 5 — [x] envio de foto opcional via Cloudinary implementado; preset e credenciais de execução dependem de configuração manual.
-- Tarefa 6 — [x] impacto implementado.
-- Tarefa 7 — [x] aviso de relato comunitário implementado.
-- Tarefa 8 — [x] pontos positivos implementados em `occurrences`.
-- Tarefa 9 — [x] apoio determinístico e contador transacional implementados; validação no Emulator pendente.
-- Tarefa 10 — [x] filtros implementados; consulta cidadã continua limitada às 500 ocorrências visíveis mais recentes conforme D-011.
-- Tarefa 11 — [x] consulta de obras/interdições e cadastro de gestão implementados; geometria de trecho permanece fora do MVP.
-- Tarefa 12 — [x] notificações internas implementadas; sem push.
-- Tarefa 13 — [x] privacidade mínima implementada; não há relato anônimo.
-- Tarefa 14 — [x] indicadores implementados; custo crescente de leitura permanece documentado em D-017.
-- Tarefa 15 — [x] denúncia, moderação e auditoria implementadas; regras não foram validadas no Emulator nesta sessão.
-- Tarefa 16 — [x] painel institucional implementado; operação real exige configuração e conta elevada.
-- Tarefa 17 — [~] melhorias de acessibilidade presentes no código e documentação local; validação final Flutter/leitor de tela não confirmada nesta sessão.
-- Tarefa 18 — [~] alternativa textual ao mapa presente; testes específicos existentes, mas não executados nesta sessão.
-- Tarefa 19 — [~] `doc/acessibilidade.md` presente como alteração local; conclusão/verificação da Etapa 4 não pôde ser confirmada pelo handoff de origem, que estava na Etapa 3.
-- Tarefa 20 — [~] cobertura unitária/widget existente e ampliada com testes de conversão de modelos; teste de consulta pública por `visivel == true` acrescentado aos testes do Emulator. Flutter e Emulator não executaram nesta sessão.
-- Tarefa 21 — [x] roteiro de usabilidade criado em `doc/roteiro-usabilidade.md`; recrutamento e sessões são ações manuais.
-- Tarefa 22 — [x] README operacional e manual cidadão/gestor criados/atualizados.
+### 2. O que foi feito nesta etapa
+- **C1:** tema cidad?o e painel usam a paleta central em `lib/theme/app_colors.dart`; Poppins e Pathway Gothic One foram adicionadas localmente. Bot?es laranja/amarelo usam texto escuro; contraste e r?tulos dos status foram ajustados.
+- **C2:** placeholders PNG de logo, mascote sentado/acenando e ?cones ativos/inativos foram criados; `AppLogo` e `AppMascot` fornecem Semantics e fallback. Substitui??es e dimens?es recomendadas est?o em `doc/identidade-visual.md`.
+- **C3:** splash, login/cadastro, in?cio com ocorr?ncias p?blicas recentes, navega??o com cinco abas, mapa com chips de categoria e altern?ncia Mapa/Lista, impacto em chips, filtros de Minhas ocorr?ncias, avisos reais com tempo relativo e configura??es foram alinhados ?s refer?ncias. Obras, indicadores e perfil permanecem acess?veis por atalhos.
+- **C4:** foram atualizados testes de navega??o/responsividade e contraste; testes do formul?rio agora selecionam impacto pelo novo controle visual.
+- As dez capturas em `doc/figma/` foram abertas e revisadas. Os arquivos de refer?ncia permanecem n?o versionados no workspace.
+- Arquivos criados/alterados: `assets/fonts/*`, `assets/images/*`, `doc/identidade-visual.md`, `doc/DECISIONS.md`, `doc/PLAN.md`, `lib/theme/app_colors.dart`, `lib/main.dart`, telas de autentica??o/mapa/notifica??es/perfil/configura??es, `lib/admin/admin_app.dart`, `lib/utils/helpers.dart`, widgets de logo/mascote, `pubspec.yaml` e testes `app_colors_accessibility_test.dart`, `responsive_layout_test.dart`, `widget_test.dart`.
 
-### 2. Trabalho desta etapa
+### 3. Decis?es tomadas
+- D-021 registra as fontes, contraste, navega??o de cinco abas e o mapeamento `registrada` ? Aguardando an?lise, `em_analise` ? Em an?lise, `em_andamento` ? Em andamento, `resolvida` ? Resolvida.
+- N?o foram alterados o contrato Firestore, regras, ?ndices ou backend. N?o h? comando de deploy de regras pendente por causa da Fase C.
+- Prefer?ncias locais de escala de texto e alto contraste usam restaura??o Flutter; n?o foi introduzida depend?ncia.
 
-- **Etapa 6 — Impacto:** confirmada a decisão D-009 em `doc/DECISIONS.md`: valores `baixo`, `medio` e `alto` no campo `occurrences.impacto`; a escala não está definida no documento consolidado, então essa decisão existente é a referência. O formulário já exigia seleção e o serviço/modelo já persistiam/validavam o campo antes desta etapa.
-- Centralizada a tradução de impacto para `Baixo`, `Médio` e `Alto` em `lib/utils/helpers.dart`; mapa e perfil apresentam os rótulos legíveis. Documentos antigos sem `impacto` continuam convertidos para `null` pelo modelo.
-- Adicionados testes sem Firebase real para persistência/rejeição no serviço (`test/occurrence_service_test.dart`), detalhe do mapa (`test/map_filters_support_widget_test.dart`) e leitura legada sem impacto (`test/model_contract_test.dart`). O teste de widget já existente cobre seleção no formulário e gravação do valor.
-- Arquivos alterados: `lib/utils/helpers.dart`, `lib/screens/map/map_page.dart`, `lib/screens/profile/profile_page.dart`, `test/occurrence_service_test.dart`, `test/map_filters_support_widget_test.dart`, `test/model_contract_test.dart`.
+### 4. Estado t?cnico atual
+- `git diff --check`: passou antes do commit.
+- `flutter analyze`: n?o executou. Tentativa com `C:\Users\brend\Desktop\flutter\bin\flutter.bat analyze` falhou porque o caminho n?o existe neste ambiente; `flutter` tamb?m n?o est? no PATH.
+- `flutter test`: n?o executou pelo mesmo motivo. N?o h? contagem de testes nem resultado de runtime a reportar.
+- Firebase Emulator n?o foi executado nesta etapa.
+- Arquitetura: `StatefulWidget`/`setState`, `StreamBuilder`, Firebase injet?vel e fakes; sem novo gerenciador de estado.
+- Roles e cole??es permanecem conforme D-016 e o contrato can?nico. A Fase C n?o alterou campos ou nomes de cole??es.
+- Fontes novas s?o assets locais declarados em `pubspec.yaml`; configura??o de servi?os e chaves existentes n?o foi alterada.
 
-- **Tarefa 20:** adicionados `test/model_contract_test.dart` para conversão de `Occurrence`/`Work`, `test/map_filters_support_widget_test.dart` para filtro e apoio pela interface e uma verificação de consulta pública visível mais rejeição de consulta irrestrita em `firebase/tests/firestore.rules.test.js`. Nenhuma regra ou índice foi alterado. A suíte Flutter existente também contém testes para formulário válido/inválido, Cloudinary, denúncia, indicadores, contraste, lista/mapa, login por papel do painel, obra/interdição e mudança de status com auditoria/notificação. Não foi possível executar a suíte nesta sessão.
-- **Tarefa 21:** criado `doc/roteiro-usabilidade.md` com perfis, tarefas cidadãs/gestor, métricas, tabela de registro e resumo de consentimento.
-- **Tarefa 22:** atualizado `README.md` com pré-requisitos, Firebase/FlutterFire, Cloudinary, Emulator, execução, migração, deploy, checklist de Console e ações manuais; criado `doc/manual.md` para cidadão e gestor.
-- Este handoff substitui o estado anterior, que ainda indicava Etapa 3.
+### 5. Problemas e riscos em aberto
+- A valida??o de compila??o, an?lise est?tica e widget tests ? obrigat?ria antes de marcar a tarefa 23 como conclu?da.
+- N?o foi poss?vel verificar renderiza??o real entre 360?1200 dp, leitor de tela, amplia??o e contraste em dispositivo; testes humanos continuam necess?rios.
+- H? dez PNGs de refer?ncia em `doc/figma/` no workspace, ainda n?o rastreados no Git. Foram preservados e n?o entraram no commit.
+- O painel mant?m layout de desktop e adota o tema/fonte; n?o houve compara??o visual execut?vel do painel nesta sess?o.
 
-### 3. Decisões e divergências
+### 6. A??es manuais pendentes
+1. Disponibilizar Flutter/Dart neste computador e executar na pasta `olhar_urbano/`: `dart format lib/main.dart lib/theme/app_colors.dart lib/utils/helpers.dart lib/admin/admin_app.dart lib/screens/auth/auth_screen.dart lib/screens/map/map_page.dart lib/screens/notifications/notifications_page.dart lib/screens/profile/profile_page.dart lib/screens/settings/settings_page.dart lib/widgets/app_logo.dart lib/widgets/app_mascot.dart test/app_colors_accessibility_test.dart test/responsive_layout_test.dart test/widget_test.dart`, `flutter analyze` e `flutter test`.
+2. Corrigir falhas reveladas pelos comandos e revisar visualmente o app e painel.
+3. Substituir os placeholders em `assets/images/` mantendo os nomes, conforme `doc/identidade-visual.md`.
+4. Continuam pendentes as a??es de Firebase/Cloudinary/JDK/Emulator registradas nos handoffs anteriores; a Fase C n?o exige deploy de regras ou ?ndices.
 
-- Não houve alteração em regras ou índices nesta etapa. A publicação continua pendente devido a mudanças anteriores, conforme D-018/D-019.
-- D-014 permanece: testes de regra não são considerados aprovados sem execução no Emulator.
-- O caminho Flutter fornecido (`C:\Users\brend\Desktop\flutter\bin\flutter.bat`) não existe neste ambiente, embora tenha sido verificado. Não migrei para `material_ui`.
-- O handoff anterior não documentava a conclusão da Etapa 4. Por isso tarefas 17–19 ficam parciais até uma validação de acessibilidade e uma conferência do histórico dessa etapa.
+### 7. Pr?ximo passo exato
+Validar a Fase C com os comandos da se??o 6. Corrigir somente falhas dessa fase, atualizar resultados reais neste handoff e ent?o parar para revis?o. N?o iniciar a Fase D at? o usu?rio dizer ?continue?.
 
-### 4. Validação técnica observada nesta sessão
-
-- `dart format`, `flutter analyze` e `flutter test`: **não executados** — `dart` e `flutter` não foram encontrados no PATH (`where.exe` também não localizou executáveis). Resultado histórico não valida as mudanças atuais. `git diff --check` passou.
-- `npm.cmd run test:rules` em `firebase/`: **falhou antes de executar os testes**, exit code 1, com `spawn java ENOENT` / JDK ausente no PATH. O CLI também emitiu aviso de propriedade `flutter` desconhecida no `firebase.json`, arquivo que já tinha alteração local e foi preservado.
-- A integração com Emulator, logo, permanece pendente. Não foi executado build Web nesta sessão.
-- Modelo: Flutter com `StatefulWidget`/`setState`, `StreamBuilder`, serviços injetados e fakes (`fake_cloud_firestore`, `firebase_auth_mocks`). Não há Firebase real nos testes Flutter.
-- Roles: `citizen`, `manager`, `admin`. Coleções e campos canônicos estão listados em README e D-016; `lib/utils/firestore_collections.dart` centraliza os nomes.
-
-### 5. Critérios finais de aceite
-
-- Fluxos das 22 tarefas: implementados em código/documentação segundo estado acima; tarefas 3–4 e 17–20 seguem parciais por validações pendentes.
-- Contrato único de dados: documentado e centralizado conforme commits anteriores; não foi possível executar uma nova checagem global nesta sessão.
-- Regras e índices versionados: sim, segundo handoff anterior; **testes no Emulator não passaram nem foram executados** nesta sessão.
-- `flutter analyze` sem erros/avisos e `flutter test` verde: **não verificado** nesta sessão; portanto critério pendente.
-- Fluxo ponta a ponta cidadão → foto/ocorrência → apoio → status pelo gestor → notificação/auditoria: implementado por componentes conforme testes existentes e logs atômicos, mas **não validado ponta a ponta contra Firebase/Emulator nesta sessão**.
-
-### 6. Problemas, riscos e ações manuais
-
-1. Disponibilizar Flutter 3.50.1/Dart 3.14.0 no ambiente e executar na raiz do app: `flutter analyze` e `flutter test`.
-2. Disponibilizar JDK 11+ no `PATH`; em `firebase/`, executar `npm.cmd install` (se necessário) e `npm.cmd run test:rules`. Corrigir eventuais falhas reveladas; não houve mudança de regras nesta etapa.
-3. Publicar as regras/índices previamente alterados para `olharurbano-e9203` após a validação: `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
-4. Rodar FlutterFire configure, criar preset unsigned Cloudinary e primeiro perfil de gestão conforme README.
-5. Realizar sessões de usabilidade; revisar consentimento com a orientação e definir contato/prazo de retenção antes de recrutamento formal.
-6. Confirmar a validação da Etapa 4 (leitor de tela, foco e contraste) e fechar tarefas 17–19.
-7. Avaliar retenção de contas, relatos, fotos e notificações; custo dos indicadores aumenta com o volume.
-
-### 7. Estado do workspace e commits
-
-Há alterações preexistentes fora desta entrega em Gradle, `firebase.json`, painel/mapa/tema, registrants de plataformas, `pubspec.lock`, `android/app/google-services.json`, `doc/acessibilidade.md`, `test/map_text_alternative_test.dart` e `manual.md` na raiz do repositório pai. Foram preservadas e não incluídas nos commits da Etapa 5. Não altere `firebase/package.json`/lock sem aviso. Os commits desta etapa usaram arquivos explicitamente selecionados; não usar `git add -A` nem `git commit -a`.
-
-### 8. Próximo passo exato
-
-Disponibilizar Flutter/Dart e, na raiz `olhar_urbano/`, executar `dart format lib/utils/helpers.dart lib/screens/map/map_page.dart lib/screens/profile/profile_page.dart test/model_contract_test.dart test/occurrence_service_test.dart test/map_filters_support_widget_test.dart`, `flutter analyze` e `flutter test`. Corrigir falhas reveladas e atualizar este handoff com os resultados. Depois, revisar o status da Etapa 4. Nenhuma regra ou índice foi alterado na Etapa 6.
-
-### 9. Prompt de retomada
-
-Você está continuando o Olhar Urbano. Leia `AGENTS.md`, `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`. Preserve alterações locais. Primeiro disponibilize Flutter/Dart e valide as alterações pendentes desta sessão com `dart format lib/main.dart`, `flutter analyze` e `flutter test`. O formulário usa Google Places, Geoapify ou Photon para sugestões, Nominatim para bairro reverso e Cloudinary para foto única (`photoUrl`). Veja D-020 e o plano desta melhoria. Depois revisite pendências da Etapa 4 e Emulator. Não faça commit sem instrução; selecione arquivos explicitamente se autorizado.
-
-### Continuidade adicional — busca e fotos (02/12/2026)
-
-- Atualizado `doc/PLAN.md` com diagnóstico, tarefas, riscos e critérios para a melhoria de localização/fotos.
-- Implementada classificação visual de sugestões de endereço e estabelecimento, captura de bairro fornecido por Geoapify/Photon, fallback reverso Nominatim e proteção contra resultados geocodificados atrasados. Edição manual do endereço invalida coordenadas e bairro anteriores.
-- Fotos já existentes permanecem com seleção câmera/galeria, compressão, prévia, remoção, progresso e Cloudinary unsigned. D-020 registra por que o campo continua singular para compatibilidade com regras e site.
-- `flutter analyze`, `flutter test` e `dart format lib/main.dart` foram tentados e não iniciaram: executáveis não encontrados no PATH. `git diff --check` foi a verificação disponível.
+### 8. Prompt de retomada
+Voc? est? continuando o Olhar Urbano. Leia `AGENTS.md`, `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`. A Fase C est? implementada no commit `5da83d9`, por?m Flutter analyze/test n?o foram executados porque Flutter/Dart n?o est?o dispon?veis no ambiente atual. Primeiro valide a Fase C com Flutter, corrija eventuais falhas e pare para revis?o; n?o comece a Fase D sem ?continue?. Preserve `doc/figma/` e outras altera??es do usu?rio.
