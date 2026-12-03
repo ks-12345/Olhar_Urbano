@@ -193,32 +193,63 @@ class SplashGate extends StatefulWidget {
 }
 
 class _SplashGateState extends State<SplashGate> {
+  Timer? _splashTimer;
+
   @override
   void initState() {
     super.initState();
-    Timer(const Duration(milliseconds: 1100), () {
+
+    _splashTimer = Timer(const Duration(milliseconds: 1100), () {
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => MainNavigation(firebaseAuth: widget.firebaseAuth, firestore: widget.firestore),
-      ));
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => MainNavigation(
+            firebaseAuth: widget.firebaseAuth,
+            firestore: widget.firestore,
+          ),
+        ),
+      );
     });
   }
 
   @override
+  void dispose() {
+    _splashTimer?.cancel();
+    _splashTimer = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
-    body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const AppMascot(size: 190),
-      const SizedBox(height: 12),
-      Text('Olhar Urbano', style: Theme.of(context).textTheme.headlineLarge),
-      const SizedBox(height: 8),
-      const Text('A cidade pelos olhos de quem vive nela'),
-      const SizedBox(height: 22),
-      const Row(mainAxisSize: MainAxisSize.min, children: [
-        _LoadingDot(), SizedBox(width: 8), _LoadingDot(), SizedBox(width: 8), _LoadingDot(),
-      ]),
-    ])),
-  );
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppMascot(size: 190),
+              const SizedBox(height: 12),
+              Text(
+                'Olhar Urbano',
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text('A cidade pelos olhos de quem vive nela'),
+              const SizedBox(height: 22),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _LoadingDot(),
+                  SizedBox(width: 8),
+                  _LoadingDot(),
+                  SizedBox(width: 8),
+                  _LoadingDot(),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _LoadingDot extends StatelessWidget {
@@ -402,8 +433,8 @@ class HomePage extends StatelessWidget {
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestore.collection(FirestoreCollections.occurrences).where('visivel', isEqualTo: true).orderBy('criadoEm', descending: true).limit(5).snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const Padding(padding: EdgeInsets.all(16), child: Semantics(liveRegion: true, child: Text('N\u00e3o foi poss\u00edvel carregar as ocorr\u00eancias.')));
-          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Padding(padding: EdgeInsets.all(20), child: Center(child: Semantics(liveRegion: true, label: 'Carregando ocorr\u00eancias recentes', child: CircularProgressIndicator())));
+          if (snapshot.hasError) return Padding(padding: EdgeInsets.all(16), child: Semantics(liveRegion: true, child: Text('N\u00e3o foi poss\u00edvel carregar as ocorr\u00eancias.')));
+          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return Padding(padding: EdgeInsets.all(20), child: Center(child: Semantics(liveRegion: true, label: 'Carregando ocorr\u00eancias recentes', child: const CircularProgressIndicator())));
           final docs = snapshot.data?.docs ?? [];
           if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('Ainda n\u00e3o h\u00e1 ocorr\u00eancias p\u00fablicas.'));
           return Column(children: docs.map((doc) {
@@ -1764,7 +1795,7 @@ class FirebaseErrorApp extends StatelessWidget {
               children: [
                 const Icon(Icons.cloud_off, size: 60, color: Colors.red),
                 const SizedBox(height: 20),
-                const Semantics(liveRegion: true, child: Text(
+                Semantics(liveRegion: true, child: Text(
                   'Não foi possível conectar ao Firebase',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),

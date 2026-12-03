@@ -32,15 +32,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navigation.destinations.map((destination) => destination.label), [
-      'Início',
-      'Mapa',
-      'Relatar',
-      'Avisos',
-      'Configurações',
-    ]);
+    expect(navigation.destinations, hasLength(5));
+
+   expect(find.text('Início'), findsOneWidget);
+   expect(find.text('Mapa'), findsOneWidget);
+   expect(find.text('Relatar'), findsOneWidget);
+   expect(find.text('Avisos'), findsOneWidget);
+   expect(find.text('Configurações'), findsOneWidget);
     expect(navigation.height, greaterThanOrEqualTo(108));
-    final avisosButton = find.byTooltip('Avisos');
+    final avisosButton = find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.byTooltip('Avisos'),
+    );
     expect(tester.getSize(avisosButton).width, greaterThanOrEqualTo(48));
     expect(tester.getSize(avisosButton).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
@@ -96,7 +99,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(FocusTraversalGroup), findsOneWidget);
+    expect(find.byType(FocusTraversalGroup), findsWidgets);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();

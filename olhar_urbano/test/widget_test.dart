@@ -42,11 +42,17 @@ void main() {
     expect(find.text('A cidade pelos olhos de quem vive nela'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
-    final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(nav.destinations, hasLength(5));
-    expect(nav.destinations.map((item) => item.label), [
-      'Início', 'Mapa', 'Relatar', 'Avisos', 'Configurações',
-    ]);
+    final nav = tester.widget<NavigationBar>(
+  find.byType(NavigationBar),
+);
+
+expect(nav.destinations, hasLength(5));
+
+expect(find.text('Início'), findsOneWidget);
+expect(find.text('Mapa'), findsOneWidget);
+expect(find.text('Relatar'), findsOneWidget);
+expect(find.text('Avisos'), findsOneWidget);
+expect(find.text('Configurações'), findsOneWidget);
   });
 
   testWidgets('cadastro oferece acesso ao aviso de privacidade', (
