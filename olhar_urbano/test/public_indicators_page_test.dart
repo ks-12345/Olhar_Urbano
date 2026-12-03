@@ -43,10 +43,22 @@ void main() {
 
     expect(find.text('Indicadores públicos'), findsOneWidget);
     expect(find.text('Infraestrutura'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Centro'), 240);
+    final listScrollable = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Centro'),
+      240,
+      scrollable: listScrollable,
+    );
     expect(find.text('Centro'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Registrada'), 240);
-    expect(find.text('Registrada'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Aguardando análise'),
+      240,
+      scrollable: listScrollable,
+    );
+    expect(find.text('Aguardando análise'), findsOneWidget);
     expect(find.text('private-author-id'), findsNothing);
   });
 

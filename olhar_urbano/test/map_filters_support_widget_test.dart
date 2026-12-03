@@ -72,7 +72,12 @@ void main() {
     await tester.tap(find.text('Lista'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Infraestrutura'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Infraestrutura'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apoiar (0)'));
     await tester.pumpAndSettle();
@@ -111,7 +116,12 @@ void main() {
     await tester.tap(find.text('Lista'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Infraestrutura'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Infraestrutura'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Impacto percebido: Médio'), findsOneWidget);

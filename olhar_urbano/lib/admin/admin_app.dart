@@ -430,7 +430,7 @@ class _GateLoading extends StatelessWidget {
   const _GateLoading();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     body: Center(child: Semantics(liveRegion: true, label: 'Carregando painel institucional', child: CircularProgressIndicator())),
   );
 }

@@ -279,16 +279,13 @@ class _MapPageState extends State<MapPage> {
                 runSpacing: 8,
                 children: [
                   Icon(icone, color: AppColors.primary, size: 26),
-                  SizedBox(
-                    width: MediaQuery.sizeOf(context).width - 110,
-                    child: Text(
-                      titulo,
-                      softWrap: true,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.dark,
-                      ),
+                  Text(
+                    titulo,
+                    softWrap: true,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.dark,
                     ),
                   ),
                   StatusChip(status: status),
@@ -466,7 +463,17 @@ class _MapPageState extends State<MapPage> {
             children: [
               Text('Mapa de Limeira', style: Theme.of(context).textTheme.titleLarge),
               const Text('Explore as ocorrências da nossa cidade'),
-              const Row(children: [Icon(Icons.place_outlined, size: 18, color: AppColors.orangeDark), SizedBox(width: 4), Text('Limeira - SP')]),
+              const Row(
+                children: [
+                  Icon(
+                    Icons.place_outlined,
+                    size: 18,
+                    color: AppColors.orangeDark,
+                  ),
+                  SizedBox(width: 4),
+                  Expanded(child: Text('Limeira - SP')),
+                ],
+              ),
               const SizedBox(height: 6),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -505,7 +512,7 @@ class _MapPageState extends State<MapPage> {
                     ),
                   ),
                   if (carregando)
-                    const Semantics(
+                    Semantics(
                       liveRegion: true,
                       label: 'Carregando ocorrências, obras e interdições',
                       child: SizedBox(
@@ -815,7 +822,7 @@ class _MapPageState extends State<MapPage> {
                         ),
                       ),
                     if (erro)
-                      const Positioned(
+                      Positioned(
                         left: 16,
                         right: 72,
                         bottom: 24,

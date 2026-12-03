@@ -438,7 +438,7 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
                 )
               else if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(30),
                   child: Center(child: Semantics(liveRegion: true, label: 'Carregando suas ocorrencias', child: CircularProgressIndicator())),
                 )

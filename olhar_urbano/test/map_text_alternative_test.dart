@@ -41,7 +41,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Infraestrutura'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Infraestrutura'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Reforma da praça'), findsOneWidget);
     expect(find.text('Rua interditada'), findsOneWidget);
     expect(find.textContaining('Status: Em andamento'), findsWidgets);
@@ -86,8 +92,8 @@ void main() {
     await tester.enterText(bairro, 'Centro');
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('bairro Centro'), findsOneWidget);
-    expect(find.textContaining('bairro Jardim Nova'), findsNothing);
+    expect(find.textContaining('Bairro: Centro'), findsOneWidget);
+    expect(find.textContaining('Jardim Nova'), findsNothing);
     expect(find.textContaining('Status: Em andamento'), findsOneWidget);
   });
 }
