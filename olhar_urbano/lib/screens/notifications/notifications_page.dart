@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/notification_model.dart';
 import '../../services/notification_service.dart';
-import '../../utils/helpers.dart';
+import '../../theme/app_colors.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({
@@ -34,6 +34,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
       );
     }
+  }
+
+  String _relativeTime(DateTime? date) {
+    if (date == null) return 'Data indisponível';
+    final elapsed = DateTime.now().difference(date);
+    if (elapsed.inMinutes < 1) return 'Agora';
+    if (elapsed.inHours < 1) return 'Há ${elapsed.inMinutes} min';
+    if (elapsed.inDays < 1) return 'Há ${elapsed.inHours} hora${elapsed.inHours == 1 ? '' : 's'}';
+    if (elapsed.inDays == 1) return 'Ontem';
+    return 'Há ${elapsed.inDays} dias';
   }
 
   @override
@@ -73,13 +83,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
             itemBuilder: (context, index) {
               final notification = notifications[index];
               return ListTile(
-                leading: Icon(
-                  notification.lida
-                      ? Icons.notifications_none
-                      : Icons.notifications_active_outlined,
-                ),
+                leading: Icon(notification.lida ? Icons.notifications_none : Icons.check_circle_outline, color: notification.lida ? AppColors.primary : AppColors.secondary),
                 title: Text(notification.mensagem),
-                subtitle: Text(formatarData(notification.criadoEm)),
+                subtitle: Text(_relativeTime(notification.criadoEm)),
                 trailing: notification.lida
                     ? null
                     : const Text('Não lida'),

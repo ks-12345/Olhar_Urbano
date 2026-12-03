@@ -99,3 +99,10 @@ O `flutter analyze` reportou 8 informações de depreciação em `package:flutte
 - Sem alterar o contrato compartilhado: uma foto opcional em `photoUrl`, URL Cloudinary HTTPS, máximo 5 MB após compressão.
 - Aceite: sugestões distinguem visualmente endereços e lugares nomeados; seleção sincroniza endereço, bairro disponível e coordenadas; fallback preserva entrada manual e GPS; foto pode ser visualizada/removida e upload comunica progresso/erro; documentos antigos seguem legíveis.
 - Validação planejada: `dart format` nos arquivos alterados, `flutter analyze`, `flutter test`. O ambiente atual ainda não encontrou Flutter/Dart no PATH.
+
+## Fase C ? Identidade visual (tarefa 23)
+
+- **C1:** paleta, ThemeData e fontes locais definidos; texto escuro nos bot?es laranja/amarelo; painel mant?m a estrutura desktop.
+- **C2:** placeholders PNG e widgets de logo/mascote com Semantics e fallback criados; arquivos substitu?veis documentados em `doc/identidade-visual.md`.
+- **C3:** navega??o de cinco abas, splash, home, telas p?blicas existentes, configura??es, filtros e impacto visual alinhados ?s refer?ncias de `doc/figma/`; obras, indicadores e perfil preservados por atalhos.
+- **C4:** testes de navega??o, responsividade e contraste atualizados. Resultado Flutter pendente porque o bin?rio especificado n?o est? dispon?vel neste ambiente.

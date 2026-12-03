@@ -38,7 +38,7 @@ String grupoStatus(String status) {
 String rotuloStatus(String status) {
   switch (status) {
     case 'registrada':
-      return 'Registrada';
+      return 'Aguardando análise';
     case 'em_analise':
       return 'Em análise';
     case 'em_andamento':
@@ -59,11 +59,11 @@ String rotuloStatus(String status) {
 Color corStatus(String status) {
   switch (grupoStatus(status)) {
     case 'aberta':
-      return const Color(0xFFB3261E);
+      return AppColors.yellow;
     case 'andamento':
-      return const Color(0xFF164A5B);
+      return AppColors.orangeDark;
     case 'resolvida':
-      return const Color(0xFF22643B);
+      return AppColors.secondary;
     case 'planejada':
       return const Color(0xFF5A3B7A);
     default:
@@ -135,7 +135,7 @@ class StatusChip extends StatelessWidget {
       child: Text(
         rotuloStatus(status),
         style: TextStyle(
-          color: cor,
+          color: AppColors.dark,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),

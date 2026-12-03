@@ -401,7 +401,7 @@ class _MapPageState extends State<MapPage> {
   };
 
   static const _status = {
-    'registrada': 'Registrada',
+    'registrada': 'Aguardando análise',
     'em_analise': 'Em análise',
     'em_andamento': 'Em andamento',
     'resolvida': 'Resolvida',
@@ -438,6 +438,10 @@ class _MapPageState extends State<MapPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('Mapa de Limeira', style: Theme.of(context).textTheme.titleLarge),
+              const Text('Explore as ocorrências da nossa cidade'),
+              const Row(children: [Icon(Icons.place_outlined, size: 18, color: AppColors.orangeDark), SizedBox(width: 4), Text('Limeira - SP')]),
+              const SizedBox(height: 6),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 4,
@@ -485,6 +489,13 @@ class _MapPageState extends State<MapPage> {
               Wrap(
                 spacing: 6,
                 children: [
+                  ChoiceChip(label: const Text('Todos'), selected: _filtroCategoria == null, onSelected: (_) => setState(() => _filtroCategoria = null)),
+                  for (final entry in const [
+                    MapEntry('infraestrutura', 'Infraestrutura'),
+                    MapEntry('acessibilidade', 'Acessibilidade'),
+                    MapEntry('pontos_positivos', 'Pontos positivos'),
+                  ])
+                    ChoiceChip(label: Text(entry.value), selected: _filtroCategoria == entry.key, onSelected: (_) => setState(() => _filtroCategoria = entry.key)),
                   ChoiceChip(
                     label: const Text('Mapa'),
                     avatar: const Icon(Icons.map_outlined),
@@ -792,8 +803,8 @@ class _MapPageState extends State<MapPage> {
                       bottom: 24,
                       child: FloatingActionButton.small(
                         heroTag: 'centralizar_mapa',
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.primary,
+                        backgroundColor: AppColors.orange,
+                        foregroundColor: AppColors.dark,
                         onPressed: _centralizar,
                         child: const Icon(Icons.center_focus_strong),
                       ),

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
 import '../../widgets/privacy_notice.dart';
+import '../../widgets/app_mascot.dart';
+import '../../theme/app_colors.dart';
 
 class AuthScreen extends StatefulWidget {
   AuthScreen({super.key, AuthService? authService})
@@ -160,9 +162,9 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F6),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF5F7F6),
+        backgroundColor: AppColors.background,
         title: const Text('Sua conta'),
       ),
       body: SafeArea(
@@ -176,32 +178,18 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // LOGO
-                    Center(
-                      child: Container(
-                        width: 75,
-                        height: 75,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF176B5B),
-                          borderRadius: BorderRadius.circular(23),
-                        ),
-                        child: const Icon(
-                          Icons.location_city,
-                          color: Colors.white,
-                          size: 40,
-                        ),
-                      ),
-                    ),
+                    const Center(child: AppMascot(waving: true, size: 150)),
 
                     const SizedBox(height: 20),
 
-                    const Text(
-                      'OLHAR URBANO',
+                    Text(
+                      _modoCadastro ? 'Crie sua conta!' : 'Bem-vindo de volta!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 22,
+                      fontFamily: AppTypography.display,
+                      fontSize: 30,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF176B5B),
+                      color: AppColors.primary,
                         letterSpacing: 1.5,
                       ),
                     ),
@@ -222,19 +210,6 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 32),
 
                     // TÍTULO
-                    Text(
-                      _modoCadastro
-                          ? 'Criar uma conta'
-                          : 'Bem-vindo de volta!',
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF18332E),
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
                     // NOME
                     if (_modoCadastro) ...[
                       TextFormField(
@@ -337,9 +312,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: TextButton(
                           onPressed: _recuperarSenha,
                           child: const Text(
-                            'Esqueci minha senha',
+                            'Esqueceu sua senha?',
                             style: TextStyle(
-                              color: Color(0xFF176B5B),
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
@@ -353,8 +328,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: ElevatedButton(
                         onPressed: _carregando ? null : _autenticar,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF176B5B),
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.orange,
+                          foregroundColor: AppColors.dark,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -365,8 +340,8 @@ class _AuthScreenState extends State<AuthScreen> {
                               )
                             : Text(
                                 _modoCadastro
-                                    ? 'Criar minha conta'
-                                    : 'Entrar',
+                                    ? 'Criar Conta'
+                                    : 'ENTRAR',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -401,7 +376,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           child: Text(
                             _modoCadastro ? 'Entrar' : 'Cadastre-se',
                             style: const TextStyle(
-                              color: Color(0xFF176B5B),
+                              color: AppColors.primary,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -434,7 +409,7 @@ class _AuthScreenState extends State<AuthScreen> {
       labelText: label,
       prefixIcon: Icon(
         icon,
-        color: const Color(0xFF176B5B),
+        color: AppColors.primary,
       ),
       filled: true,
       fillColor: Colors.white,
@@ -451,7 +426,7 @@ class _AuthScreenState extends State<AuthScreen> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(
-          color: Color(0xFF176B5B),
+          color: AppColors.primary,
           width: 1.5,
         ),
       ),

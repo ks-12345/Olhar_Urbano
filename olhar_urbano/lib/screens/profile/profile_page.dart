@@ -105,8 +105,8 @@ class _PerfilDeslogado extends StatelessWidget {
                 icon: const Icon(Icons.login),
                 label: const Text('Entrar ou criar conta'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.orange,
+                  foregroundColor: AppColors.dark,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 22,
                     vertical: 14,
@@ -166,10 +166,8 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
   };
 
   static const _status = {
-    'registrada': 'Registrada',
-    'em_analise': 'Em análise',
-    'em_andamento': 'Em andamento',
-    'resolvida': 'Resolvida',
+    '@em_analise': 'Em análise',
+    '@resolvidas': 'Resolvidas',
   };
 
   @override
@@ -211,11 +209,14 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
               .length;
           final filtros = OccurrenceFilters(
             categoryId: _filtroCategoria,
-            status: _filtroStatus,
             bairro: _bairroFiltroController.text,
             period: _filtroPeriodo,
           );
-          final filtradas = filtros.apply(ocorrencias);
+          final filtradas = filtros.apply(ocorrencias).where((occurrence) {
+            if (_filtroStatus == '@em_analise') return occurrence.status == 'em_analise';
+            if (_filtroStatus == '@resolvidas') return grupoStatus(occurrence.status) == 'resolvida';
+            return true;
+          }).toList();
 
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -352,23 +353,17 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
                 onChanged: (value) => setState(() => _filtroCategoria = value),
               ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _filtroStatus,
-                decoration: const InputDecoration(
-                  labelText: 'Filtrar por status',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<String?>(
+                  segments: const [
+                    ButtonSegment(value: null, label: Text('Todas')),
+                    ButtonSegment(value: '@em_analise', label: Text('Em análise')),
+                    ButtonSegment(value: '@resolvidas', label: Text('Resolvidas')),
+                  ],
+                  selected: {_filtroStatus},
+                  onSelectionChanged: (selection) => setState(() => _filtroStatus = selection.first),
                 ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Todos')),
-                  for (final entry in _status.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _filtroStatus = value),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -406,7 +401,7 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
                 onChanged: (value) =>
                     setState(() => _filtroPeriodo = value ?? PeriodFilter.all),
               ),
-              if (filtros.isActive) ...[
+              if (filtros.isActive || _filtroStatus != null) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Filtros ativos: '

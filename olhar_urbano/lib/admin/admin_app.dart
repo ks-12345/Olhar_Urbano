@@ -29,8 +29,19 @@ class AdminApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary),
+      colorScheme: ColorScheme.fromSeed(seedColor: AppColors.orange, primary: AppColors.primary, secondary: AppColors.orange),
       scaffoldBackgroundColor: AppColors.background,
+      fontFamily: AppTypography.body,
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+        displayMedium: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+        headlineLarge: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+        headlineMedium: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+        titleLarge: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: AppColors.orange, foregroundColor: AppColors.dark, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontFamily: AppTypography.display, fontSize: 18))),
+      appBarTheme: const AppBarTheme(backgroundColor: AppColors.background, foregroundColor: AppColors.primary, elevation: 0),
+      cardTheme: CardThemeData(color: Colors.white, elevation: 1, shadowColor: AppColors.primary.withValues(alpha: .1), shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18)), side: BorderSide(color: AppColors.lightBlue))),
     ),
     home: AdminAccessGate(firebaseAuth: firebaseAuth, firestore: firestore),
   );
