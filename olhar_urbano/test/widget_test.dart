@@ -29,6 +29,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('splash apresenta identidade visual e a navegação tem cinco abas', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      OlharUrbanoApp(
+        firebaseAuth: MockFirebaseAuth(),
+        firestore: FakeFirebaseFirestore(),
+      ),
+    );
+    expect(find.text('Olhar Urbano'), findsOneWidget);
+    expect(find.text('A cidade pelos olhos de quem vive nela'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+    final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(nav.destinations, hasLength(5));
+    expect(nav.destinations.map((item) => item.label), [
+      'Início', 'Mapa', 'Relatar', 'Avisos', 'Configurações',
+    ]);
+  });
+
   testWidgets('cadastro oferece acesso ao aviso de privacidade', (
     WidgetTester tester,
   ) async {
@@ -93,9 +113,7 @@ void main() {
     await tester.tap(find.text('Infraestrutura').last);
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(dropdowns.at(1));
-    await tester.tap(dropdowns.at(1));
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Médio').last);
     await tester.tap(find.text('Médio').last);
     await tester.pumpAndSettle();
 
@@ -109,7 +127,7 @@ void main() {
 
     final submitButton = find.descendant(
       of: find.byType(ElevatedButton),
-      matching: find.text('Registrar ocorrência'),
+      matching: find.text('Enviar ocorrência'),
     );
     await tester.ensureVisible(submitButton);
     await tester.tap(submitButton);
@@ -165,15 +183,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Infraestrutura').last);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(dropdowns.at(1));
-      await tester.tap(dropdowns.at(1));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Médio').last);
       await tester.tap(find.text('Médio').last);
       await tester.pumpAndSettle();
 
       final submitButton = find.descendant(
         of: find.byType(ElevatedButton),
-        matching: find.text('Registrar ocorrência'),
+        matching: find.text('Enviar ocorrência'),
       );
       await tester.ensureVisible(submitButton);
       await tester.tap(submitButton);

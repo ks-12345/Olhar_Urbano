@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 
-// IDENTIDADE VISUAL
+/// Paleta oficial do Olhar Urbano. Texto sobre laranja/amarelo usa [dark].
 class AppColors {
-  // Cores principais
-  static const Color primary = Color(0xFF164A5B); // Azul petróleo
-  static const Color secondary = Color(0xFF2E7D52); // Verde acessível
-  static const Color background = Color(0xFFF7F8FA); // Fundo
-  static const Color dark = Color(0xFF252525); // Texto
-  static const Color text = Color(0xFF252525); // Texto
+  static const Color primary = Color(0xFF164A5B);
+  static const Color secondary = Color(0xFF4CAF72);
+  static const Color background = Color(0xFFF7F8FA);
+  static const Color dark = Color(0xFF252525);
+  static const Color text = dark;
+  static const Color orange = Color(0xFFF5A623);
+  static const Color orangeText = Color(0xFF7A3900);
+  static const Color orangeDark = Color(0xFFD97818);
+  static const Color lightBlue = Color(0xFFDCEFF4);
+  static const Color yellow = Color(0xFFF4C542);
+  static const Color red = Color(0xFFD9534F);
+  static const Color redText = Color(0xFF9B2724);
+  static const Color white = Colors.white;
+  static const Color border = Color(0xFFB7D9E2);
+}
 
-  // Cores de apoio
-  static const Color orange = Color(0xFFF5A623); // Laranja mascote
-  static const Color orangeText = Color(0xFFA64B00); // Laranja para texto acessível
-  static const Color orangeDark = Color(0xFFD97818); // Laranja escuro
-  static const Color lightBlue = Color(0xFFDCEFF4); // Azul claro
-  static const Color yellow = Color(0xFFF4C542); // Amarelo
-  static const Color red = Color(0xFFD9534F); // Vermelho
+/// Único ponto para trocar a família display definida pela identidade visual.
+class AppTypography {
+  static const String body = 'Poppins';
+  static const String display = 'PathwayGothicOne';
 }

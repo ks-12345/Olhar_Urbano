@@ -162,3 +162,12 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Índices:** adicionados `occurrences(categoryId ASC, status ASC, criadoEm DESC)` e `reports(status ASC, criadoEm DESC)` para as consultas paginadas do painel.
 - **Ação manual:** regras e índices mudaram nesta tarefa e precisam ser publicados com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
 - **Motivo:** paginação por cursor evita o teto arbitrário de 500 documentos; o apontador explícito na ocorrência dá às regras uma forma verificável de exigir que a notificação esteja no mesmo commit.
+
+## D-021 — Identidade visual e tipografia
+
+- **Data:** 03/12/2026
+- **Decisão:** centralizar a paleta oficial em `lib/theme/app_colors.dart`; usar Poppins local para corpo e Pathway Gothic One local para títulos e chamadas display. A família display pode ser trocada somente em `AppTypography.display`.
+- **Contraste:** botões laranja/amarelo usam texto escuro; estados usam os matizes da paleta em fundos suavizados com rótulo textual escuro. O laranja oficial não é usado como texto normal sobre branco.
+- **Mapeamento de status em Minhas ocorrências:** `registrada` → `Aguardando análise`; `em_analise` → `Em análise`; `em_andamento` → `Em andamento`; `resolvida` → `Resolvida`. Os filtros são `Todas`, `Em análise` (somente `em_analise`) e `Resolvidas` (somente `resolvida`); outros estados permanecem disponíveis em `Todas`. A lista continua acessível em Meu perfil.
+- **Navegação:** as cinco abas passam a ser Início, Mapa, Relatar, Avisos e Configurações. Obras, indicadores e perfil/histórico ficam acessíveis na Home ou em Configurações. Não foram alterados dados nem regras Firebase.
+- **Referências visuais:** as dez capturas de `doc/figma/` foram abertas e revisadas; orientaram splash, autenticação, home, mapa, detalhe, relato, ocorrências, notificações e configurações.

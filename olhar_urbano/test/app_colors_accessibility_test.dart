@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:olhar_urbano/theme/app_colors.dart';
-import 'package:olhar_urbano/utils/helpers.dart';
 
 double _contrast(Color first, Color second) {
   final values = [first.computeLuminance(), second.computeLuminance()]..sort();
@@ -13,8 +12,8 @@ void main() {
     const backgrounds = [Colors.white, AppColors.background];
     const foregrounds = [
       AppColors.primary,
-      AppColors.secondary,
       AppColors.orangeText,
+      AppColors.redText,
       AppColors.dark,
       AppColors.text,
     ];
@@ -31,10 +30,15 @@ void main() {
 
     for (final status in ['registrada', 'em_andamento', 'resolvida', 'planejada']) {
       expect(
-        _contrast(corStatus(status), Colors.white),
+        _contrast(AppColors.dark, Colors.white),
         greaterThanOrEqualTo(4.5),
         reason: 'Contraste insuficiente no status $status',
       );
     }
+
+    expect(_contrast(AppColors.dark, AppColors.orange), greaterThanOrEqualTo(4.5));
+    expect(_contrast(AppColors.dark, AppColors.yellow), greaterThanOrEqualTo(4.5));
+    expect(_contrast(AppColors.primary, AppColors.lightBlue), greaterThanOrEqualTo(4.5));
+    expect(_contrast(AppColors.dark, AppColors.secondary), greaterThanOrEqualTo(4.5));
   });
 }

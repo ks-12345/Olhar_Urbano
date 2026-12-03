@@ -17,14 +17,18 @@ import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'services/cloudinary_service.dart';
 import 'screens/auth/auth_screen.dart';
-import 'screens/indicators/indicators_page.dart';
-import 'services/public_indicators_service.dart';
 import 'screens/map/map_page.dart';
 import 'screens/profile/profile_page.dart';
 import 'screens/works/works_page.dart';
+import 'screens/notifications/notifications_page.dart';
 import 'services/notification_service.dart';
 import 'services/occurrence_service.dart';
 import 'theme/app_colors.dart';
+import 'widgets/app_logo.dart';
+import 'widgets/app_mascot.dart';
+import 'screens/settings/settings_page.dart';
+import 'utils/firestore_collections.dart';
+import 'utils/helpers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,29 +66,143 @@ class OlharUrbanoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Olhar Urbano',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
+    final appTheme = ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: AppColors.background,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
+          seedColor: AppColors.orange,
           primary: AppColors.primary,
-          secondary: AppColors.secondary,
+          secondary: AppColors.orange,
           surface: Colors.white,
         ),
-        fontFamily: 'Poppins',
+        fontFamily: AppTypography.body,
+        textTheme: const TextTheme(
+          displayLarge: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+          displayMedium: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+          displaySmall: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+          headlineLarge: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+          headlineMedium: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+          headlineSmall: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+          titleLarge: TextStyle(fontFamily: AppTypography.display, color: AppColors.primary),
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 1,
+          shadowColor: AppColors.primary.withValues(alpha: .10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: AppColors.lightBlue),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.orange,
+            foregroundColor: AppColors.dark,
+            minimumSize: const Size(48, 48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontFamily: AppTypography.display, fontSize: 18),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          indicatorColor: AppColors.orange.withValues(alpha: .18),
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? AppColors.orangeDark : AppColors.primary,
+          )),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+            color: states.contains(WidgetState.selected) ? AppColors.orangeText : AppColors.primary,
+            fontSize: 11,
+          )),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.background,
           foregroundColor: AppColors.dark,
           elevation: 0,
           centerTitle: false,
         ),
+      );
+    return MaterialApp(
+      title: 'Olhar Urbano',
+      restorationScopeId: 'olhar_urbano',
+      debugShowCheckedModeBanner: false,
+      theme: appTheme,
+      builder: (context, child) => AnimatedBuilder(
+        animation: Listenable.merge([
+          AppAccessibilityPreferences.textScale,
+          AppAccessibilityPreferences.highContrast,
+        ]),
+        builder: (context, _) {
+          final scale = (MediaQuery.textScalerOf(context).scale(1) *
+                  AppAccessibilityPreferences.textScale.value)
+              .clamp(1.0, 2.0)
+              .toDouble();
+          final contrast = AppAccessibilityPreferences.highContrast.value;
+          final theme = appTheme.copyWith(
+            colorScheme: appTheme.colorScheme.copyWith(
+              onSurface: contrast ? Colors.black : AppColors.dark,
+              outline: contrast ? Colors.black : AppColors.border,
+            ),
+            dividerColor: contrast ? Colors.black : AppColors.lightBlue,
+            cardTheme: appTheme.cardTheme.copyWith(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: contrast ? Colors.black : AppColors.lightBlue, width: contrast ? 2 : 1),
+              ),
+            ),
+          );
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: Theme(data: theme, child: child ?? const SizedBox.shrink()),
+          );
+        },
       ),
-      home: MainNavigation(firebaseAuth: _firebaseAuth, firestore: _firestore),
+      home: SplashGate(firebaseAuth: _firebaseAuth, firestore: _firestore),
     );
   }
+}
+
+class SplashGate extends StatefulWidget {
+  const SplashGate({super.key, required this.firebaseAuth, required this.firestore});
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
+
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+
+class _SplashGateState extends State<SplashGate> {
+  @override
+  void initState() {
+    super.initState();
+    Timer(const Duration(milliseconds: 1100), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => MainNavigation(firebaseAuth: widget.firebaseAuth, firestore: widget.firestore),
+      ));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.background,
+    body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const AppMascot(size: 190),
+      const SizedBox(height: 12),
+      Text('Olhar Urbano', style: Theme.of(context).textTheme.headlineLarge),
+      const SizedBox(height: 8),
+      const Text('A cidade pelos olhos de quem vive nela'),
+      const SizedBox(height: 22),
+      const Row(mainAxisSize: MainAxisSize.min, children: [
+        _LoadingDot(), SizedBox(width: 8), _LoadingDot(), SizedBox(width: 8), _LoadingDot(),
+      ]),
+    ])),
+  );
+}
+
+class _LoadingDot extends StatelessWidget {
+  const _LoadingDot();
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 8, height: 8, child: DecoratedBox(decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle)));
 }
 
 // NAVEGAÇÃO PRINCIPAL
@@ -107,8 +225,8 @@ class _MainNavigationState extends State<MainNavigation> {
 
   // CONTROLA A NAVEGAÇÃO E A AUTENTICAÇÃO
   Future<void> changePage(int index) async {
-    // Apenas ações pessoais exigem autenticação. Mapa e obras são públicos.
-    if ((index == 2 || index == 4) && widget.firebaseAuth.currentUser == null) {
+    // Relatar, avisos e configurações pessoais exigem autenticação.
+    if ((index == 2 || index == 3) && widget.firebaseAuth.currentUser == null) {
       final resultado = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
@@ -132,24 +250,20 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(onNavigate: changePage),
+      HomePage(onNavigate: changePage, firebaseAuth: widget.firebaseAuth, firestore: widget.firestore),
       MapPage(firebaseAuth: widget.firebaseAuth, firestore: widget.firestore),
       ReportPage(
         firebaseAuth: widget.firebaseAuth,
         firestore: widget.firestore,
       ),
-      WorksPage(firestore: widget.firestore),
-      ProfilePage(
+      NotificationsPage(
+        userId: widget.firebaseAuth.currentUser?.uid ?? '',
+        service: NotificationService(firestore: widget.firestore),
+      ),
+      SettingsPage(
         firebaseAuth: widget.firebaseAuth,
         firestore: widget.firestore,
-        onLogout: () {
-          setState(() {
-            selectedIndex = 0;
-          });
-        },
-      ),
-      PublicIndicatorsPage(
-        service: PublicIndicatorsService(firestore: widget.firestore),
+        onLogout: () => setState(() => selectedIndex = 0),
       ),
     ];
 
@@ -170,13 +284,8 @@ class _MainNavigationState extends State<MainNavigation> {
               return NavigationBar(
                 selectedIndex: selectedIndex,
                 onDestinationSelected: changePage,
-                labelBehavior:
-                    MediaQuery.sizeOf(context).width < 400 ||
-                        MediaQuery.textScalerOf(context).scale(1) > 1.3
-                    ? NavigationDestinationLabelBehavior.alwaysHide
-                    : NavigationDestinationLabelBehavior.onlyShowSelected,
                 backgroundColor: Colors.white,
-                indicatorColor: AppColors.secondary.withValues(alpha: 0.15),
+                indicatorColor: AppColors.orange.withValues(alpha: 0.20),
                 destinations: [
                   const NavigationDestination(
                     icon: Icon(Icons.home_outlined),
@@ -190,13 +299,8 @@ class _MainNavigationState extends State<MainNavigation> {
                   ),
                   const NavigationDestination(
                     icon: Icon(Icons.add_circle_outline),
-                    selectedIcon: Icon(Icons.add_circle),
-                    label: 'Registrar',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.construction_outlined),
-                    selectedIcon: Icon(Icons.construction),
-                    label: 'Obras',
+                    selectedIcon: Icon(Icons.add_location_alt),
+                    label: 'Relatar',
                   ),
                   NavigationDestination(
                     icon: _navigationProfileIcon(
@@ -209,13 +313,9 @@ class _MainNavigationState extends State<MainNavigation> {
                       selected: true,
                       hasError: countSnapshot.hasError,
                     ),
-                    label: 'Perfil',
+                    label: 'Avisos',
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.query_stats_outlined),
-                    selectedIcon: Icon(Icons.query_stats),
-                    label: 'Indicadores',
-                  ),
+                  const NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Configurações'),
                 ],
               );
             },
@@ -230,7 +330,7 @@ class _MainNavigationState extends State<MainNavigation> {
     required bool selected,
     required bool hasError,
   }) {
-    final icon = Icon(selected ? Icons.person : Icons.person_outline);
+    final icon = Icon(selected ? Icons.notifications : Icons.notifications_none);
     if (hasError) {
       return Tooltip(
         message: 'Não foi possível carregar o contador de notificações.',
@@ -244,273 +344,92 @@ class _MainNavigationState extends State<MainNavigation> {
 // TELA INICIAL
 class HomePage extends StatelessWidget {
   final Future<void> Function(int) onNavigate;
+  final FirebaseAuth firebaseAuth;
+  final FirebaseFirestore firestore;
 
-  const HomePage({super.key, required this.onNavigate});
+  const HomePage({super.key, required this.onNavigate, required this.firebaseAuth, required this.firestore});
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // CABEÇALHO
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: const Icon(
-                    Icons.location_city,
-                    color: Colors.white,
-                    size: 27,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'OLHAR URBANO',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      Text(
-                        'A cidade pelos olhos de quem vive nela',
-                        style: TextStyle(fontSize: 10, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () {},
-                  icon: const Icon(
-                    Icons.notifications_none,
-                    color: AppColors.dark,
-                    size: 27,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 28),
-
-            const Text(
-              'Olá, cidadão! 👋',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-                color: AppColors.dark,
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            const Text(
-              'Sua participação ajuda a construir uma cidade melhor.',
-              style: TextStyle(fontSize: 14, color: AppColors.text),
-            ),
-
-            const SizedBox(height: 25),
-
-            // BANNER
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, AppColors.secondary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Sua cidade,\nseu olhar, sua voz.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Identifique problemas urbanos e ajude '
-                    'a transformar sua comunidade.',
-                    style: TextStyle(color: Colors.white, fontSize: 13),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton.icon(
-                    onPressed: () => onNavigate(2),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Registrar ocorrência'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 28),
-
-            const Text(
-              'Explore o aplicativo',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: AppColors.dark,
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 360,
-                mainAxisExtent: 140 * MediaQuery.textScalerOf(context).scale(1),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: 5,
-              itemBuilder: (context, index) => [
-                QuickAccessCard(
-                  icon: Icons.map_outlined,
-                  title: 'Mapa urbano',
-                  subtitle: 'Explore sua cidade',
-                  onTap: () => onNavigate(1),
-                ),
-                QuickAccessCard(
-                  icon: Icons.report_problem_outlined,
-                  title: 'Ocorrências',
-                  subtitle: 'Registre problemas',
-                  onTap: () => onNavigate(2),
-                ),
-                QuickAccessCard(
-                  icon: Icons.construction_outlined,
-                  title: 'Obras públicas',
-                  subtitle: 'Acompanhe projetos',
-                  onTap: () => onNavigate(3),
-                ),
-                QuickAccessCard(
-                  icon: Icons.person_outline,
-                  title: 'Meu perfil',
-                  subtitle: 'Seus dados e histórico',
-                  onTap: () => onNavigate(4),
-                ),
-                QuickAccessCard(
-                  icon: Icons.query_stats_outlined,
-                  title: 'Indicadores públicos',
-                  subtitle: 'Dados gerais das ocorrências',
-                  onTap: () => onNavigate(5),
-                ),
-              ][index],
-            ),
-
-            const SizedBox(height: 28),
-
-            const Text(
-              'O que você pode reportar?',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: AppColors.dark,
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            const Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                CategoryChip(
-                  icon: Icons.lightbulb_outline,
-                  label: 'Iluminação',
-                ),
-                CategoryChip(icon: Icons.accessible, label: 'Acessibilidade'),
-                CategoryChip(icon: Icons.route, label: 'Infraestrutura'),
-                CategoryChip(icon: Icons.directions_bus, label: 'Transporte'),
-                CategoryChip(icon: Icons.warning_amber, label: 'Riscos'),
-                CategoryChip(icon: Icons.more_horiz, label: 'Outros'),
-              ],
-            ),
-
-            const SizedBox(height: 28),
-
-            // OLLI
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: const Row(
-                children: [
-                  CircleAvatar(
-                    radius: 30,
-                    backgroundColor: Color(0xFFFFF0DE),
-                    child: Text('🐱', style: TextStyle(fontSize: 32)),
-                  ),
-                  SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Olli tem uma dica!',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.dark,
-                            fontSize: 15,
-                          ),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'Ao registrar uma ocorrência, inclua fotos '
-                          'e uma descrição detalhada.',
-                          style: TextStyle(fontSize: 12, color: AppColors.text),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            const Center(
-              child: Text(
-                'Olhar Urbano • A cidade é de todos.',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => SafeArea(
+    child: ListView(padding: const EdgeInsets.all(20), children: [
+      Row(children: [const AppLogo(width: 150, height: 46), const Spacer(), IconButton(tooltip: 'Avisos', onPressed: () => onNavigate(3), icon: const Icon(Icons.notifications_none, color: AppColors.primary))]),
+      const SizedBox(height: 18),
+      Text('Ol\u00e1, seja bem-vindo!', style: Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height: 4),
+      const Text('Vamos juntos cuidar da nossa cidade?'),
+      const SizedBox(height: 18),
+      Card(color: AppColors.lightBlue, child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Limeira - SP', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: AppTypography.display)),
+        const SizedBox(height: 6), const Text('Explore ocorr\u00eancias, obras e interdi\u00e7\u00f5es da cidade.'),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(14), child: const SizedBox(height: 94, width: double.infinity, child: CustomPaint(painter: _MiniMapPainter()))),
+        const SizedBox(height: 12), ElevatedButton.icon(onPressed: () => onNavigate(1), icon: const Icon(Icons.map_outlined), label: const Text('Ver Mapa')),
+      ]))),
+      const SizedBox(height: 18),
+      Text('Acessos r\u00e1pidos', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, childAspectRatio: 1.4, crossAxisSpacing: 10, mainAxisSpacing: 10, children: [
+        QuickAccessCard(icon: Icons.add_location_alt_outlined, title: 'Relatar ocorr\u00eancia', subtitle: 'Ajude a identificar melhorias', onTap: () => onNavigate(2)),
+        QuickAccessCard(icon: Icons.person_pin_circle_outlined, title: 'Minhas ocorr\u00eancias', subtitle: 'Acompanhe seus relatos', onTap: () => _openProfile(context)),
+        QuickAccessCard(icon: Icons.volunteer_activism_outlined, title: 'Pontos positivos', subtitle: 'Boas iniciativas locais', onTap: () => onNavigate(1)),
+        QuickAccessCard(icon: Icons.history, title: 'Hist\u00f3rico', subtitle: 'Obras e indicadores', onTap: () => _openWorks(context)),
+      ]),
+      const SizedBox(height: 18),
+      Text('Ocorr\u00eancias recentes', style: Theme.of(context).textTheme.titleLarge),
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: firestore.collection(FirestoreCollections.occurrences).where('visivel', isEqualTo: true).orderBy('criadoEm', descending: true).limit(5).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const Padding(padding: EdgeInsets.all(16), child: Text('N\u00e3o foi poss\u00edvel carregar as ocorr\u00eancias.'));
+          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
+          final docs = snapshot.data?.docs ?? [];
+          if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('Ainda n\u00e3o h\u00e1 ocorr\u00eancias p\u00fablicas.'));
+          return Column(children: docs.map((doc) {
+            final data = doc.data(); final photo = data['photoUrl'] as String?;
+            return Card(child: ListTile(
+              leading: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 56, height: 56, child: photo == null ? const ColoredBox(color: AppColors.lightBlue, child: Icon(Icons.location_city)) : Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)))),
+              title: Text((data['descricao'] as String? ?? 'Ocorr\u00eancia comunit\u00e1ria').split('\n').first, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${data['bairro'] ?? 'Limeira'}  \u2022  ${rotuloStatus(data['status'] as String? ?? 'registrada')}'),
+            ));
+          }).toList());
+        },
       ),
-    );
+    ]),
+  );
+
+  void _openProfile(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ProfilePage(
+        firebaseAuth: firebaseAuth,
+        firestore: firestore,
+        onLogout: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
+
+  void _openWorks(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => WorksPage(firestore: firestore)),
+  );
+}
+
+class _MiniMapPainter extends CustomPainter {
+  const _MiniMapPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawColor(AppColors.lightBlue, BlendMode.src);
+    final park = Paint()..color = AppColors.secondary.withValues(alpha: .28);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(size.width * .04, size.height * .1, size.width * .22, size.height * .3), const Radius.circular(8)), park);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(size.width * .68, size.height * .58, size.width * .26, size.height * .28), const Radius.circular(8)), park);
+    final road = Paint()..color = Colors.white..strokeWidth = 5..style = PaintingStyle.stroke;
+    for (final fraction in [.25, .52, .78]) {
+      canvas.drawLine(Offset(size.width * fraction, 0), Offset(size.width * (fraction - .12), size.height), road);
+      canvas.drawLine(Offset(0, size.height * fraction), Offset(size.width, size.height * (fraction - .08)), road);
+    }
+    final river = Paint()..color = const Color(0xFF92D8E6)..strokeWidth = 9..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    final path = Path()..moveTo(size.width * .16, size.height * .90)..cubicTo(size.width * .35, size.height * .60, size.width * .46, size.height * .94, size.width * .64, size.height * .54)..cubicTo(size.width * .76, size.height * .28, size.width * .82, size.height * .40, size.width, size.height * .12);
+    canvas.drawPath(path, river);
   }
+  @override
+  bool shouldRepaint(covariant _MiniMapPainter oldDelegate) => false;
 }
 
 // CARD DE ACESSO RÁPIDO
@@ -536,28 +455,31 @@ class QuickAccessCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.lightBlue,
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: Colors.grey.withValues(alpha: 0.12)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, color: AppColors.primary, size: 27),
             const SizedBox(height: 9),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: const TextStyle(
+                fontFamily: AppTypography.display,
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: 16,
                 color: AppColors.dark,
               ),
             ),
             const SizedBox(height: 3),
             Text(
               subtitle,
-              style: const TextStyle(fontSize: 10, color: Colors.grey),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 10, color: AppColors.text),
             ),
           ],
         ),
@@ -1401,7 +1323,7 @@ class _ReportPageState extends State<ReportPage> {
               Text(
                 _categoria == 'pontos_positivos'
                     ? 'Registrar ponto positivo'
-                    : 'Registrar ocorrência',
+                    : 'Relatar ocorrência',
                 style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.bold,
@@ -1410,7 +1332,7 @@ class _ReportPageState extends State<ReportPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Informe um problema ou ponto positivo para ajudar sua comunidade.',
+                'Ajude a identificar o que precisa melhorar na nossa cidade.',
                 style: TextStyle(color: AppColors.text, height: 1.4),
               ),
               const SizedBox(height: 24),
@@ -1446,22 +1368,32 @@ class _ReportPageState extends State<ReportPage> {
                     valor == null ? 'Selecione uma categoria.' : null,
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _impacto,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Impacto percebido',
-                  border: OutlineInputBorder(),
+              const Text('Nível de impacto'),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, children: [
+                for (final option in const [
+                  ('baixo', 'Baixo', AppColors.lightBlue),
+                  ('medio', 'Médio', AppColors.yellow),
+                  ('alto', 'Alto', Color(0xFFF9DAD9)),
+                ])
+                  Semantics(
+                    button: true,
+                    selected: _impacto == option.$1,
+                    label: 'Impacto ${option.$2}',
+                    child: ChoiceChip(
+                      label: Text(option.$2, style: const TextStyle(color: AppColors.dark)),
+                      selected: _impacto == option.$1,
+                      selectedColor: option.$3,
+                      avatar: _impacto == option.$1 ? const Icon(Icons.check, size: 18, color: AppColors.dark) : null,
+                      onSelected: (selected) => setState(() => _impacto = selected ? option.$1 : null),
+                    ),
+                  ),
+              ]),
+              if (_impacto == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text('Selecione o impacto percebido.', style: TextStyle(color: AppColors.redText, fontSize: 12)),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'baixo', child: Text('Baixo')),
-                  DropdownMenuItem(value: 'medio', child: Text('Médio')),
-                  DropdownMenuItem(value: 'alto', child: Text('Alto')),
-                ],
-                onChanged: (value) => setState(() => _impacto = value),
-                validator: (value) =>
-                    value == null ? 'Selecione o impacto percebido.' : null,
-              ),
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
@@ -1696,11 +1628,11 @@ class _ReportPageState extends State<ReportPage> {
                         )
                       : const Icon(Icons.send),
                   label: Text(
-                    _salvando ? 'Registrando...' : 'Registrar ocorrência',
+                    _salvando ? 'Enviando...' : 'Enviar ocorrência',
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.orange,
+                    foregroundColor: AppColors.dark,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                   ),
                 ),
