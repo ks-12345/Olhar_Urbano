@@ -29,6 +29,14 @@ class AdminApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      focusColor: AppColors.orange.withValues(alpha: .32),
+      hoverColor: AppColors.orange.withValues(alpha: .14),
+      inputDecorationTheme: InputDecorationTheme(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.orangeDark, width: 2)),
+      ),
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.orange, primary: AppColors.primary, secondary: AppColors.orange),
       scaffoldBackgroundColor: AppColors.background,
       fontFamily: AppTypography.body,
@@ -299,7 +307,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     final compact = MediaQuery.sizeOf(context).width < 900;
 
     return FocusTraversalGroup(
-      policy: OrderedTraversalPolicy(),
+      policy: ReadingOrderTraversalPolicy(),
       child: Scaffold(
       appBar: AppBar(
         title: const Text('Painel institucional'),
@@ -339,10 +347,9 @@ class _AdminHomePageState extends State<AdminHomePage> {
       ),
       bottomNavigationBar: compact
           ? NavigationBar(
+      height: MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 120 : 104,
               selectedIndex: _selectedIndex,
-              labelBehavior: MediaQuery.sizeOf(context).width < 700
-                  ? NavigationDestinationLabelBehavior.alwaysHide
-                  : NavigationDestinationLabelBehavior.onlyShowSelected,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               onDestinationSelected: (index) =>
                   setState(() => _selectedIndex = index),
               destinations: [
@@ -424,7 +431,7 @@ class _GateLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Scaffold(
-    body: Center(child: CircularProgressIndicator()),
+    body: Center(child: Semantics(liveRegion: true, label: 'Carregando painel institucional', child: CircularProgressIndicator())),
   );
 }
 
@@ -440,7 +447,7 @@ class _GateMessage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message),
+          Semantics(liveRegion: true, child: Text(message)),
           const SizedBox(height: 12),
           FilledButton(onPressed: onRetry, child: const Text('Tentar novamente')),
         ],

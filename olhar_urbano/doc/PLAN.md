@@ -106,3 +106,9 @@ O `flutter analyze` reportou 8 informações de depreciação em `package:flutte
 - **C2:** placeholders PNG e widgets de logo/mascote com Semantics e fallback criados; arquivos substitu?veis documentados em `doc/identidade-visual.md`.
 - **C3:** navega??o de cinco abas, splash, home, telas p?blicas existentes, configura??es, filtros e impacto visual alinhados ?s refer?ncias de `doc/figma/`; obras, indicadores e perfil preservados por atalhos.
 - **C4:** testes de navega??o, responsividade e contraste atualizados. Resultado Flutter pendente porque o bin?rio especificado n?o est? dispon?vel neste ambiente.
+
+## Fase A - Etapa 4 (tarefas 17 a 19)
+
+- **17 Acessibilidade:** [~] alvos Material com espacamento de toque, foco/contorno visivel, navegacao do painel por ordem de leitura, estados de erro/carregamento anunciados, icones de status no mapa e teste de contraste foram implementados/cobertos. `flutter analyze`/`flutter test` ainda nao executaram; TalkBack, VoiceOver e verificacao manual de foco/ampliacao continuam pendentes.
+- **18 Lista textual:** [~] ocorrencias, obras e interdicoes usam o mesmo estado/filtros do mapa; testes cobrem categorias, status e bairro. A distancia e mostrada quando o app consegue obter localizacao. Testes ainda nao executaram.
+- **19 Documentacao:** checklist manual e limites de verificacao estao em `doc/acessibilidade.md`.

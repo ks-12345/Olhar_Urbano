@@ -161,9 +161,11 @@ class MensagemCentral extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             Icon(icone, size: 42, color: AppColors.primary),
             const SizedBox(height: 12),
             Text(
@@ -183,7 +185,8 @@ class MensagemCentral extends StatelessWidget {
                 style: const TextStyle(color: AppColors.text, height: 1.4),
               ),
             ],
-          ],
+            ],
+          ),
         ),
       ),
     );

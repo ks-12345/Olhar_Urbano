@@ -140,10 +140,19 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  IconData _iconeStatus(String status) => switch (grupoStatus(status)) {
+    'resolvida' => Icons.check_circle,
+    'andamento' => Icons.engineering_outlined,
+    'aberta' => Icons.schedule,
+    'planejada' => Icons.event_available,
+    _ => Icons.help_outline,
+  };
+
   Marker _marcador({
     required LatLng ponto,
     required Color cor,
     required IconData icone,
+    required IconData iconeStatus,
     required String descricaoAcessivel,
     required VoidCallback aoTocar,
   }) {
@@ -164,7 +173,24 @@ class _MapPageState extends State<MapPage> {
             Icon(Icons.location_on, color: cor, size: 44),
             Padding(
               padding: const EdgeInsets.only(top: 7),
-              child: Icon(icone, color: Colors.white, size: 15),
+              child: Icon(
+                icone,
+                color: cor == AppColors.primary || cor == const Color(0xFF6A4C93)
+                    ? Colors.white
+                    : AppColors.dark,
+                size: 15,
+              ),
+            ),
+            Positioned(
+              right: 1,
+              top: 0,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: Padding(
+                  padding: const EdgeInsets.all(1),
+                  child: Icon(iconeStatus, size: 13, color: AppColors.dark),
+                ),
+              ),
             ),
           ],
         ),
@@ -479,10 +505,14 @@ class _MapPageState extends State<MapPage> {
                     ),
                   ),
                   if (carregando)
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                    const Semantics(
+                      liveRegion: true,
+                      label: 'Carregando ocorrências, obras e interdições',
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
                     ),
                 ],
               ),
@@ -643,6 +673,7 @@ class _MapPageState extends State<MapPage> {
                         icone: o.isPositive
                             ? Icons.thumb_up_alt
                             : iconeCategoria(o.categoryId),
+                        iconeStatus: _iconeStatus(o.status),
                         descricaoAcessivel: '${o.isPositive ? 'Ponto positivo' : 'Ocorrência ${o.categoryName}'}, status ${_status[o.status] ?? o.status}, bairro ${o.bairro}',
                         aoTocar: () => _detalhesOcorrencia(o),
                       ),
@@ -652,6 +683,7 @@ class _MapPageState extends State<MapPage> {
                         ponto: LatLng(w.lat, w.lng),
                         cor: AppColors.orange,
                         icone: Icons.construction,
+                        iconeStatus: _iconeStatus(w.status),
                         descricaoAcessivel: 'Obra ${w.titulo}, status ${w.status}, ${w.endereco}',
                         aoTocar: () => _detalhesObra(w),
                       ),
@@ -661,6 +693,7 @@ class _MapPageState extends State<MapPage> {
                         ponto: LatLng(r.lat!, r.lng!),
                         cor: const Color(0xFF6A4C93),
                         icone: Icons.block,
+                        iconeStatus: _iconeStatus(r.status),
                         descricaoAcessivel: 'Interdição ${r.titulo}, status ${r.status}',
                         aoTocar: () => _detalhesInterdicao(r),
                       ),
@@ -790,10 +823,12 @@ class _MapPageState extends State<MapPage> {
                           color: Colors.white,
                           child: Padding(
                             padding: EdgeInsets.all(12),
-                            child: Text(
-                              'Não foi possível carregar os dados do mapa. '
-                              'Verifique sua conexão e as regras do Firestore.',
-                              style: TextStyle(fontSize: 12),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                'N\u00e3o foi poss\u00edvel carregar os dados do mapa. '
+                                'Verifique sua conex\u00e3o e as regras do Firestore.',
+                              ),
                             ),
                           ),
                         ),
@@ -801,7 +836,7 @@ class _MapPageState extends State<MapPage> {
                     Positioned(
                       right: 16,
                       bottom: 24,
-                      child: FloatingActionButton.small(
+                      child: FloatingActionButton(
                         heroTag: 'centralizar_mapa',
                         backgroundColor: AppColors.orange,
                         foregroundColor: AppColors.dark,

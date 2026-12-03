@@ -96,7 +96,7 @@ class _OccurrenceManagementPageState extends State<OccurrenceManagementPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Não foi possível carregar as categorias.'),
+              const Semantics(liveRegion: true, child: Text('Não foi possível carregar as categorias.')),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () => setState(() {}),
@@ -107,7 +107,7 @@ class _OccurrenceManagementPageState extends State<OccurrenceManagementPage> {
         );
       }
       if (!categoriesSnapshot.hasData) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: Semantics(liveRegion: true, label: 'Carregando categorias', child: CircularProgressIndicator()));
       }
       final categories = categoriesSnapshot.requireData.docs;
       final selectedCategory =
@@ -212,7 +212,7 @@ class _OccurrenceManagementPageState extends State<OccurrenceManagementPage> {
                     return _LoadError(onRetry: _reload);
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: Semantics(liveRegion: true, label: 'Carregando ocorrencias do painel', child: CircularProgressIndicator()));
                   }
                   final page = snapshot.requireData;
                   if (page.items.isEmpty) {
@@ -500,7 +500,7 @@ class _LoadError extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('Não foi possível carregar as ocorrências.'),
+        const Semantics(liveRegion: true, child: Text('Não foi possível carregar as ocorrências.')),
         const SizedBox(height: 12),
         FilledButton(onPressed: onRetry, child: const Text('Tentar novamente')),
       ],

@@ -55,12 +55,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(
-              child: Text('Não foi possível carregar as notificações.'),
+              child: Semantics(liveRegion: true, child: Text('Não foi possível carregar as notificações.')),
             );
           }
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: Semantics(liveRegion: true, label: 'Carregando notificacoes', child: CircularProgressIndicator()));
           }
           final notifications = snapshot.data?.docs
                   .map(AppNotification.fromDoc)

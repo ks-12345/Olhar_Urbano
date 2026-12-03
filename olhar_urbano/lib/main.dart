@@ -68,6 +68,28 @@ class OlharUrbanoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final appTheme = ThemeData(
         useMaterial3: true,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        focusColor: AppColors.orange.withValues(alpha: .32),
+        hoverColor: AppColors.orange.withValues(alpha: .14),
+        inputDecorationTheme: InputDecorationTheme(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.primary),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.orangeDark, width: 2),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.redText, width: 2),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.redText, width: 2),
+          ),
+        ),
         scaffoldBackgroundColor: AppColors.background,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.orange,
@@ -282,6 +304,7 @@ class _MainNavigationState extends State<MainNavigation> {
             builder: (context, countSnapshot) {
               final badge = countSnapshot.data ?? 0;
               return NavigationBar(
+                height: MediaQuery.textScalerOf(context).scale(1) > 1.5 ? 108 : 80,
                 selectedIndex: selectedIndex,
                 onDestinationSelected: changePage,
                 backgroundColor: Colors.white,
@@ -379,8 +402,8 @@ class HomePage extends StatelessWidget {
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestore.collection(FirestoreCollections.occurrences).where('visivel', isEqualTo: true).orderBy('criadoEm', descending: true).limit(5).snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const Padding(padding: EdgeInsets.all(16), child: Text('N\u00e3o foi poss\u00edvel carregar as ocorr\u00eancias.'));
-          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
+          if (snapshot.hasError) return const Padding(padding: EdgeInsets.all(16), child: Semantics(liveRegion: true, child: Text('N\u00e3o foi poss\u00edvel carregar as ocorr\u00eancias.')));
+          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Padding(padding: EdgeInsets.all(20), child: Center(child: Semantics(liveRegion: true, label: 'Carregando ocorr\u00eancias recentes', child: CircularProgressIndicator())));
           final docs = snapshot.data?.docs ?? [];
           if (docs.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('Ainda n\u00e3o h\u00e1 ocorr\u00eancias p\u00fablicas.'));
           return Column(children: docs.map((doc) {
@@ -1502,7 +1525,6 @@ class _ReportPageState extends State<ReportPage> {
                         Material(
                           color: Colors.white,
                           child: ListTile(
-                            dense: true,
                             leading: Icon(
                               sugestao.estabelecimento
                                   ? Icons.storefront_outlined
@@ -1510,7 +1532,6 @@ class _ReportPageState extends State<ReportPage> {
                               color: AppColors.primary,
                             ),
                             trailing: Chip(
-                              visualDensity: VisualDensity.compact,
                               label: Text(
                                 sugestao.estabelecimento
                                     ? 'Estabelecimento'
@@ -1743,11 +1764,11 @@ class FirebaseErrorApp extends StatelessWidget {
               children: [
                 const Icon(Icons.cloud_off, size: 60, color: Colors.red),
                 const SizedBox(height: 20),
-                const Text(
+                const Semantics(liveRegion: true, child: Text(
                   'Não foi possível conectar ao Firebase',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                ),
+                )),
                 const SizedBox(height: 12),
                 Text(
                   error,
