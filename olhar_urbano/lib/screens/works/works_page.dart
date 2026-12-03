@@ -51,7 +51,7 @@ class _WorksPageState extends State<WorksPage> {
 
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: Semantics(liveRegion: true, label: 'Carregando obras e interdicoes', child: CircularProgressIndicator()));
           }
 
           final todas = snapshot.data!.docs.map(Work.fromDoc).toList()
@@ -137,7 +137,7 @@ class _WorksPageState extends State<WorksPage> {
                   if (blockSnapshot.connectionState ==
                           ConnectionState.waiting &&
                       !blockSnapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: Semantics(liveRegion: true, label: 'Carregando obras e interdicoes', child: CircularProgressIndicator()));
                   }
                   final blocks = (blockSnapshot.data?.docs ?? [])
                       .map(RoadBlock.fromDoc)

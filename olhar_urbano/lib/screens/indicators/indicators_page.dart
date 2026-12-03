@@ -49,7 +49,7 @@ class _PublicIndicatorsPageState extends State<PublicIndicatorsPage> {
             return _ErrorState(onRetry: _reload);
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: Semantics(liveRegion: true, label: 'Carregando indicadores publicos', child: CircularProgressIndicator()));
           }
 
           final data = snapshot.data!;

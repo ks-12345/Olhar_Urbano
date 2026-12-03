@@ -87,7 +87,7 @@ class _ReportsManagementPageState extends State<ReportsManagementPage> {
                 return _ReportLoadError(onRetry: _reload);
               }
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: Semantics(liveRegion: true, label: 'Carregando denuncias', child: CircularProgressIndicator()));
               }
               final page = snapshot.requireData;
               if (page.items.isEmpty) {
@@ -177,7 +177,7 @@ class _ReportLoadError extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('Não foi possível carregar as denúncias.'),
+        const Semantics(liveRegion: true, child: Text('Não foi possível carregar as denúncias.')),
         const SizedBox(height: 12),
         FilledButton(onPressed: onRetry, child: const Text('Tentar novamente')),
       ],

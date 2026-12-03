@@ -440,7 +440,7 @@ class _PerfilLogadoState extends State<_PerfilLogado> {
                   !snapshot.hasData)
                 const Padding(
                   padding: EdgeInsets.all(30),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: Semantics(liveRegion: true, label: 'Carregando suas ocorrencias', child: CircularProgressIndicator())),
                 )
               else if (ocorrencias.isEmpty)
                 const MensagemCentral(

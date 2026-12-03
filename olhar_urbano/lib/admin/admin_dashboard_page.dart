@@ -36,7 +36,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Não foi possível carregar os indicadores.'),
+                const Semantics(liveRegion: true, child: Text('Não foi possível carregar os indicadores.')),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _reload,
