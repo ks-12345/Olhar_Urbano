@@ -218,8 +218,20 @@ test('gestor altera status somente com auditoria atômica e admin pode apagar', 
     }),
   );
 
-  const adminDb = testEnv.authenticatedContext('admin').firestore();
-  await assertSucceeds(deleteDoc(doc(adminDb, 'occurrences/occurrence-1')));
+  const adminDb = testEnv.authenticatedContext('admin', {role: 'admin'}).firestore();
+  const deleteBatch = writeBatch(adminDb);
+  deleteBatch.delete(doc(adminDb, 'occurrences/occurrence-1'));
+  deleteBatch.set(doc(adminDb, 'auditoria/delete_occurrence_occurrence-1_admin'), {
+    acao: 'ocorrencia_apagada_definitivamente',
+    alvoTipo: 'occurrence',
+    alvoId: 'occurrence-1',
+    adminUid: 'admin',
+    adminEmail: 'admin@example.test',
+    antes: {status: 'registrada'},
+    depois: {apagada: true},
+    criadoEm: now,
+  });
+  await assertSucceeds(deleteBatch.commit());
 });
 
 test('contagem de apoios não pode ser alterada sem criar o apoio correspondente', async () => {
@@ -316,6 +328,127 @@ test('usuário não pode se autopromover, mas cria seu perfil citizen', async ()
 
   const promotionDb = testEnv.authenticatedContext('self-admin').firestore();
   await assertFails(setDoc(doc(promotionDb, 'users/self-admin'), profile('admin')));
+});
+
+test('claim admin altera perfil somente com auditoria e não muda role', async () => {
+  const adminDb = testEnv.authenticatedContext('claim-admin', {role: 'admin'}).firestore();
+  const batch = writeBatch(adminDb);
+  batch.update(doc(adminDb, 'users/citizen'), {
+    bloqueado: true,
+    lastAdminAuditId: 'audit-user-block',
+  });
+  batch.set(doc(adminDb, 'auditoria/audit-user-block'), {
+    acao: 'usuario_bloqueado',
+    alvoTipo: 'user',
+    alvoId: 'citizen',
+    adminUid: 'claim-admin',
+    adminEmail: 'admin@example.test',
+    antes: {bloqueado: false},
+    depois: {bloqueado: true},
+    criadoEm: now,
+  });
+  await assertSucceeds(batch.commit());
+
+  await assertFails(
+    updateDoc(doc(adminDb, 'users/citizen'), {
+      role: 'admin',
+      lastAdminAuditId: 'invalid-role-audit',
+    }),
+  );
+  const citizenDb = testEnv.authenticatedContext('citizen').firestore();
+  await assertFails(getDoc(doc(citizenDb, 'auditoria/audit-user-block')));
+  await assertSucceeds(getDoc(doc(adminDb, 'auditoria/audit-user-block')));
+  await assertFails(
+    updateDoc(doc(adminDb, 'auditoria/audit-user-block'), {
+      acao: 'alterada',
+    }),
+  );
+  await assertFails(deleteDoc(doc(adminDb, 'auditoria/audit-user-block')));
+});
+
+test('claim admin muda status somente com histórico, justificativa, auditoria e notificação', async () => {
+  const db = testEnv.authenticatedContext('claim-admin', {role: 'admin'}).firestore();
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'occurrences/occurrence-1'), {
+    status: 'rejeitada',
+    statusHistorico: [{
+      statusAnterior: 'registrada',
+      statusNovo: 'rejeitada',
+      justificativa: 'O relato não corresponde aos critérios de publicação.',
+      adminUid: 'claim-admin',
+      data: now,
+    }],
+    atualizadoEm: now,
+    lastAdminAuditId: 'audit-rejected',
+    lastNotificationId: 'notification-rejected',
+  });
+  batch.set(doc(db, 'auditoria/audit-rejected'), {
+    acao: 'status_alterado',
+    alvoTipo: 'occurrence',
+    alvoId: 'occurrence-1',
+    adminUid: 'claim-admin',
+    adminEmail: 'admin@example.test',
+    antes: {status: 'registrada'},
+    depois: {status: 'rejeitada'},
+    justificativa: 'O relato não corresponde aos critérios de publicação.',
+    criadoEm: now,
+  });
+  batch.set(doc(db, 'notifications/notification-rejected'), {
+    userId: 'citizen',
+    occurrenceId: 'occurrence-1',
+    mensagem: 'Sua ocorrência mudou para: Rejeitada.',
+    lida: false,
+    criadoEm: now,
+  });
+  await assertSucceeds(batch.commit());
+
+  const directBatch = writeBatch(db);
+  directBatch.update(doc(db, 'occurrences/occurrence-hidden'), {
+    status: 'duplicada',
+    atualizadoEm: now,
+    lastAdminAuditId: 'audit-without-history',
+  });
+  directBatch.set(doc(db, 'auditoria/audit-without-history'), {
+    acao: 'status_alterado',
+    alvoTipo: 'occurrence',
+    alvoId: 'occurrence-hidden',
+    adminUid: 'claim-admin',
+    adminEmail: 'admin@example.test',
+    antes: {status: 'registrada'},
+    depois: {status: 'duplicada'},
+    criadoEm: now,
+  });
+  await assertFails(directBatch.commit());
+});
+
+test('usuário bloqueado não cria ocorrência, apoio ou denúncia', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(
+      doc(context.firestore(), 'users/citizen'),
+      {bloqueado: true},
+    );
+  });
+  const db = testEnv.authenticatedContext('citizen').firestore();
+  await assertFails(setDoc(doc(db, 'occurrences/blocked-attempt'), occurrence()));
+  await assertFails(
+    setDoc(doc(db, 'supports/occurrence-1_citizen'), {
+      occurrenceId: 'occurrence-1',
+      userId: 'citizen',
+      criadoEm: now,
+    }),
+  );
+  await assertFails(
+    setDoc(doc(db, 'reports/occurrence-1_citizen'), {
+      occurrenceId: 'occurrence-1',
+      reporterId: 'citizen',
+      motivo: 'Esta ocorrência deveria ser revisada pela gestão.',
+      status: 'pendente',
+      criadoEm: now,
+    }),
+  );
+  await assertFails(
+    setDoc(doc(db, 'comments/comment-1'), {userId: 'citizen', text: 'teste'}),
+  );
 });
 
 test('auditoria é imutável e não pode ser criada fora de uma alteração atômica', async () => {

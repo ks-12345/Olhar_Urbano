@@ -21,6 +21,7 @@ String formatarData(DateTime? data) {
 String grupoStatus(String status) {
   switch (status.toLowerCase()) {
     case 'registrada':
+    case 'aberta':
     case 'em_analise':
       return 'aberta';
     case 'em_andamento':
@@ -28,6 +29,9 @@ String grupoStatus(String status) {
     case 'resolvida':
     case 'concluida':
       return 'resolvida';
+    case 'rejeitada':
+    case 'duplicada':
+      return 'outro';
     case 'planejada':
       return 'planejada';
     default:
@@ -39,6 +43,8 @@ String rotuloStatus(String status) {
   switch (status) {
     case 'registrada':
       return 'Aguardando análise';
+    case 'aberta':
+      return 'Aberta';
     case 'em_analise':
       return 'Em análise';
     case 'em_andamento':
@@ -49,6 +55,10 @@ String rotuloStatus(String status) {
       return 'Planejada';
     case 'concluida':
       return 'Concluída';
+    case 'rejeitada':
+      return 'Rejeitada';
+    case 'duplicada':
+      return 'Duplicada';
     default:
       if (status.trim().isEmpty) return 'Sem status';
       final limpo = status.replaceAll('_', ' ').trim();
@@ -166,25 +176,25 @@ class MensagemCentral extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-            Icon(icone, size: 42, color: AppColors.primary),
-            const SizedBox(height: 12),
-            Text(
-              titulo,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.dark,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (detalhe != null) ...[
-              const SizedBox(height: 6),
+              Icon(icone, size: 42, color: AppColors.primary),
+              const SizedBox(height: 12),
               Text(
-                detalhe!,
+                titulo,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.text, height: 1.4),
+                style: const TextStyle(
+                  color: AppColors.dark,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ],
+              if (detalhe != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  detalhe!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.text, height: 1.4),
+                ),
+              ],
             ],
           ),
         ),

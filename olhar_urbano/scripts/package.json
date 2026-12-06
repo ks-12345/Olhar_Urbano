@@ -1,0 +1,10 @@
+{
+  "name": "olhar-urbano-admin-scripts",
+  "private": true,
+  "engines": {
+    "node": "18 || 20 || 22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

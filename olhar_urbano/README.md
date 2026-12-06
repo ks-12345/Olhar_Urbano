@@ -52,6 +52,17 @@ flutter run -d edge -t lib/admin/main_admin.dart
 
 O primeiro `manager`/`admin` precisa ter conta Firebase Authentication e documento `users/{uid}` com `nome`, `email`, `role` e `criadoEm`, criado por pessoa autorizada no Console. O cadastro do aplicativo cria exclusivamente `citizen`.
 
+Para conceder o acesso ao painel administrativo, o usuário também precisa do custom claim `role=admin`, configurado pelo Admin SDK:
+
+```powershell
+npm.cmd install --prefix scripts
+gcloud auth application-default login
+$env:GCLOUD_PROJECT = "olharurbano-e9203"
+node scripts/set_admin_claim.js admin@exemplo.com
+```
+
+O script preserva os demais custom claims e não usa service account versionada. Depois de alterar o claim, o usuário deve sair e entrar novamente. Promoção/rebaixamento não são oferecidos no app.
+
 ## Firebase Emulator e testes
 
 Com Node/npm, dependências do pacote de regras instaladas e JDK 11+ no `PATH`:
@@ -81,10 +92,10 @@ O script `tools/migrate_firestore.js` converte coleções legadas para o contrat
 Após revisão e testes no Emulator, publique no projeto definido:
 
 ```powershell
-npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203
+firebase deploy --only firestore:rules
 ```
 
-Esse comando publica regras e índices do Firestore. A publicação precisa ser feita por alguém com acesso ao projeto; não foi realizada por este README.
+Esse comando publica as regras usando o projeto selecionado/configurado no Firebase CLI. Para publicar também os índices, execute `firebase deploy --only firestore:indexes`. A publicação precisa ser feita por alguém com acesso ao projeto; não foi realizada por este README.
 
 ## Checklist do Firebase Console
 
@@ -102,9 +113,11 @@ Esse comando publica regras e índices do Firestore. A publicação precisa ser 
 2. Executar `flutterfire configure --project=olharurbano-e9203` em cada clone/plataforma que precise do Firebase.
 3. Criar o preset Cloudinary unsigned e fornecer os dois `--dart-define` ao executar o app.
 4. Criar o primeiro perfil de gestão no Firebase Console.
-5. Executar `cd firebase; npm.cmd install; npm.cmd run test:rules` com JDK 11+ disponível.
-6. Publicar regras/índices com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203` após validar os testes.
-7. Revisar o plano de retenção, backups e consentimento institucional antes de recrutamento ou operação com dados reais.
+5. Configurar o claim do administrador com `npm.cmd install --prefix scripts`, `gcloud auth application-default login` e `node scripts/set_admin_claim.js <email>`.
+6. Executar `cd firebase; npm.cmd install; npm.cmd run test:rules` com JDK 11+ disponível.
+7. Publicar as regras com `firebase deploy --only firestore:rules` e os índices com `firebase deploy --only firestore:indexes` após validar os testes.
+8. Revisar o plano de retenção, backups e consentimento institucional antes de recrutamento ou operação com dados reais.
+9. A exclusão de usuário remove perfil, ocorrências e apoios do Firestore, mas não apaga a conta de Firebase Authentication. **TODO:** implementar uma Cloud Function/Admin SDK para apagar a conta Auth e recursos Cloudinary (sem expor API secret). Imagens Firebase Storage são removidas na exclusão definitiva.
 
 ## Documentação
 

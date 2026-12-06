@@ -179,3 +179,13 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Decisão:** arquivos gerados pelo FlutterFire (`lib/firebase_options.dart` e `android/app/google-services.json`) ficam locais e ignorados pelo Git. A configuração Android continua no checkout local; em clones novos, executar `flutterfire configure --project=olharurbano-e9203`.
 - **Segurança:** o arquivo Android contém configuração cliente e chave pública de identificação do Firebase, não um segredo de servidor. Restringir a chave aos aplicativos/APIs necessários no Console. Nenhuma chave Cloudinary secreta deve existir no app; o upload usa apenas preset unsigned.
 - **Motivo:** manter configuração por clone fora do histórico versionado e exigir geração explícita para cada ambiente. O arquivo já esteve em commits anteriores; esta decisão não reescreve o histórico Git.
+
+## D-023 — Administração por custom claim e auditoria compatível
+
+- **Data:** 05/12/2026
+- **Divergência:** o pedido do painel usa o claim `role: admin`, a coleção `auditoria` e status `rejeitada`/`duplicada`; o painel institucional existente autoriza `manager/admin` por documento de perfil, mantém a auditoria histórica em `audit_logs` e usa apenas os status já definidos no contrato.
+- **Decisão:** o novo painel do app e as operações administrativas usam exclusivamente o custom claim `role: admin`; promoção/rebaixamento permanece fora do cliente e é feita pelo script Admin SDK. As operações novas gravam em `auditoria` com os nomes de campos solicitados, mantendo `audit_logs` e suas regras para não quebrar o painel institucional existente. Os status canônicos antigos continuam aceitos, `aberta` é apenas alias de apresentação legado, e `rejeitada`/`duplicada` são extensões novas; rejeição/duplicidade exigem justificativa.
+- **Dados de usuário:** o campo opcional `bloqueado` impede criação de ocorrências, apoios e denúncias. Não existe coleção de comentários no modelo atual. A exclusão apaga perfil e dados relacionados no Firestore, mas não a conta Auth; isso requer Cloud Function/Admin SDK.
+- **Imagens:** exclusão definitiva remove imagens que sejam do Firebase Storage. Ocorrências usam Cloudinary no cliente e apagar um recurso Cloudinary requer API secret/serviço privilegiado, portanto o cliente não tenta fazê-lo.
+- **Índices:** acrescentado `occurrences(userId ASC, criadoEm DESC)` para abrir ocorrências de um usuário; os streams novos de ocorrências/auditoria usam apenas ordenação simples.
+- **Motivo:** adotar o requisito explícito de claim sem renomear/remover contratos usados pelo painel institucional, e não expor segredos de servidor no Flutter Web.

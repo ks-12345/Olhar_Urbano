@@ -317,6 +317,7 @@ class _MainNavigationState extends State<MainNavigation> {
         firebaseAuth: widget.firebaseAuth,
         firestore: widget.firestore,
         onLogout: () => setState(() => selectedIndex = 0),
+        isActive: selectedIndex == 4,
       ),
     ];
 
@@ -341,19 +342,19 @@ class _MainNavigationState extends State<MainNavigation> {
                 backgroundColor: Colors.white,
                 indicatorColor: AppColors.orange.withValues(alpha: 0.20),
                 destinations: [
-                  const NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
+                  NavigationDestination(
+                    icon: _navigationAssetIcon('assets/images/nav/inicio_inativo.png'),
+                    selectedIcon: _navigationAssetIcon('assets/images/nav/inicio_ativo.png'),
                     label: 'Início',
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.map_outlined),
-                    selectedIcon: Icon(Icons.map),
+                  NavigationDestination(
+                    icon: _navigationAssetIcon('assets/images/nav/mapa_inativo.png'),
+                    selectedIcon: _navigationAssetIcon('assets/images/nav/mapa_ativo.png'),
                     label: 'Mapa',
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.add_circle_outline),
-                    selectedIcon: Icon(Icons.add_location_alt),
+                  NavigationDestination(
+                    icon: _navigationAssetIcon('assets/images/nav/relatar_inativo.png'),
+                    selectedIcon: _navigationAssetIcon('assets/images/nav/relatar_ativo.png'),
                     label: 'Relatar',
                   ),
                   NavigationDestination(
@@ -369,7 +370,11 @@ class _MainNavigationState extends State<MainNavigation> {
                     ),
                     label: 'Avisos',
                   ),
-                  const NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Configurações'),
+                  NavigationDestination(
+                    icon: _navigationAssetIcon('assets/images/nav/config_inativo.png'),
+                    selectedIcon: _navigationAssetIcon('assets/images/nav/config_ativo.png'),
+                    label: 'Configurações',
+                  ),
                 ],
               );
             },
@@ -384,7 +389,11 @@ class _MainNavigationState extends State<MainNavigation> {
     required bool selected,
     required bool hasError,
   }) {
-    final icon = Icon(selected ? Icons.notifications : Icons.notifications_none);
+    final icon = _navigationAssetIcon(
+      selected
+          ? 'assets/images/nav/avisos_ativo.png'
+          : 'assets/images/nav/avisos_inativo.png',
+    );
     if (hasError) {
       return Tooltip(
         message: 'Não foi possível carregar o contador de notificações.',
@@ -392,6 +401,17 @@ class _MainNavigationState extends State<MainNavigation> {
       );
     }
     return Badge(isLabelVisible: count > 0, label: Text('$count'), child: icon);
+  }
+
+  Widget _navigationAssetIcon(String assetPath) {
+    return Image.asset(
+      assetPath,
+      width: 28,
+      height: 28,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) =>
+          const Icon(Icons.circle_outlined, size: 28),
+    );
   }
 }
 
@@ -452,16 +472,24 @@ class HomePage extends StatelessWidget {
 
   void _openProfile(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ProfilePage(
-        firebaseAuth: firebaseAuth,
-        firestore: firestore,
-        onLogout: () => Navigator.of(context).pop(),
+      builder: (routeContext) => Scaffold(
+        appBar: AppBar(title: const Text('Meu perfil')),
+        body: ProfilePage(
+          firebaseAuth: firebaseAuth,
+          firestore: firestore,
+          onLogout: () => Navigator.of(routeContext).pop(),
+        ),
       ),
     ),
   );
 
   void _openWorks(BuildContext context) => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => WorksPage(firestore: firestore)),
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Obras e interdições')),
+        body: WorksPage(firestore: firestore),
+      ),
+    ),
   );
 }
 

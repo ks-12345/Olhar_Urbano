@@ -1,55 +1,84 @@
-# HANDOFF: Fase D auditada; aceite final pendente
-**Data/hora e ultimo commit:** 03/12/2026 16:00 -0300; `38379a2 docs: verificar estado final do MVP`.
+## HANDOFF: Painel administrativo implementado; Emulator pendente
+**Data/hora e ultimo commit:** 2026-12-05 20:09 -03:00; `faa99b5de50c8b8772480ebc708b0ed0ba6bb4c5` (`03.12.26`). As alteracoes deste painel permanecem no worktree e nao foram commitadas porque ha alteracoes locais preexistentes no repositorio.
 
-## 1. Progresso
-- Tarefas 1-2: [~] contrato e roles implementados; nao revalidados ponta a ponta nesta sessao.
-- Tarefas 3-4: [~] regras, indices e testes versionados; Emulator nao iniciou por falta de Java e deploy e manual.
-- Tarefas 5-16: [~] funcionalidades estao no codigo; testes Flutter/Emulator nao executaram nesta sessao.
-- Tarefas 17-19 (Fase A): [~] implementadas; analise, testes Flutter e validacao humana pendentes.
-- Tarefas 20-22 (Fase B): [~] suite e documentacao existem; validacao Flutter/Emulator pendente.
-- Tarefa 23 (Fase C): [~] identidade visual implementada; analise/testes pendentes.
-- Tarefa 24 (Fase D): [~] auditoria estatica/documental entregue em `doc/VERIFICACAO-FINAL.md`; aceite do produto aguarda comandos e verificacao operacional.
+### 1. Progresso
+Checklist das 22 tarefas do plano; [~] indica implementacao/validacao ainda parcial:
+1. [~] Contrato Firebase e migracao dos dados legados.
+2. [~] Roles e prevencao de autopromocao.
+3. [~] Regras do Firestore compilam no dry-run; teste do Emulator e deploy pendentes.
+4. [~] Indices e testes de regras versionados; Emulator nao executou.
+5. [~] Upload seguro de fotos Cloudinary.
+6. [~] Impacto da ocorrencia.
+7. [~] Aviso de relato comunitario.
+8. [~] Pontos positivos.
+9. [~] Apoio unico por usuario.
+10. [~] Filtros de ocorrencias.
+11. [~] Obras e interdicoes.
+12. [~] Notificacoes internas.
+13. [~] Privacidade minima.
+14. [~] Indicadores publicos agregados.
+15. [~] Moderacao e trilha de auditoria; testes do Emulator pendentes.
+16. [~] Painel institucional web.
+17. [~] Acessibilidade geral; validacao manual pendente.
+18. [~] Alternativa textual ao mapa.
+19. [~] Documentacao de acessibilidade.
+20. [~] Testes Flutter e de regras; Flutter passou, Emulator bloqueado por Java.
+21. [~] Roteiro de usabilidade; aplicacao manual pendente.
+22. [~] README/manual; configuracao e publicacao manuais pendentes.
 
-## 2. O que foi feito na Fase D
-- Auditados os 13 itens originais do MVP, fluxo ponta a ponta, modelo de dados, seguranca, builds/testes, privacidade, acessibilidade, documentacao e acoes manuais em `doc/VERIFICACAO-FINAL.md`. Cada item tem estado VERIFICADO/PARCIAL/PENDENTE e evidencia/limite.
-- Busca estatica nao encontrou literais de colecoes canonicas em chamadas `.collection()`/`.doc()` no codigo `lib/`; nomes estao em `FirestoreCollections`. Regras foram inspecionadas para escopo de leitura e default-deny; o Emulator nao executou.
-- `android/app/google-services.json` deixou de ser rastreado, foi adicionado ao `.gitignore` e sua copia local foi preservada. README explica que o FlutterFire gera configuracao local. `lib/firebase_options.dart` ja era ignorado.
-- D-022 em `doc/DECISIONS.md` documenta configuracao Firebase local e diferenca entre chave publica cliente e segredo servidor.
-- `doc/PLAN.md` e `doc/HANDOFF.md` registram o estado da Fase D.
-- Commits desta fase: `cc43011 fix: manter configuracao Firebase fora do Git`; `38379a2 docs: verificar estado final do MVP`.
+Fases 23 (identidade visual) e 24 (auditoria final) tambem continuam parciais conforme as anotacoes abaixo; este trabalho nao declara o aceite final do MVP.
 
-## 3. Decisoes e divergencias
-- D-022: configuracoes Firebase geradas ficam locais/ignoradas; clones novos devem executar `flutterfire configure --project=olharurbano-e9203`. Nenhum historico Git foi reescrito.
-- `google-services.json` contem chave publica de cliente Firebase, nao segredo de servidor, e esteve em commits anteriores. A chave deve ter restricoes adequadas no Console; limpeza integral do historico requer operacao coordenada caso a politica exija.
-- `doc/documentacao-consolidada.md` ainda contem material historico React/Vite e trechos de modelo anteriores; a atualizacao integral exige revisao documental ampla.
+### 2. O que foi feito nesta etapa
+- Implementado `lib/services/admin_service.dart`: verificacao do custom claim `role == "admin"`, filtros/consultas e operacoes de moderacao, bloqueio, exclusao de dados Firestore e auditoria.
+- Implementado `lib/admin/admin_panel_page.dart`: abas de ocorrencias, usuarios e historico; estados de carregamento/erro/vazio; responsividade; confirmacoes e mensagens de resultado.
+- Integrado em `lib/screens/settings/settings_page.dart`: o item do painel so aparece depois de confirmar a claim admin. Foram preservadas alteracoes locais que ja existiam nesse arquivo.
+- `lib/services/notification_service.dart`: suporte a notificacao dentro da transacao de mudanca de status.
+- `lib/utils/firestore_collections.dart` e `lib/utils/helpers.dart`: colecao `auditoria` e rotulos/grupos de status compativeis.
+- `firebase/firestore.rules`, `firebase/firestore.indexes.json` e `firebase/tests/firestore.rules.test.js`: autorizacao por claim, protecao de documentos, bloqueio, auditoria, status novos, indice e testes.
+- `scripts/set_admin_claim.js`, `scripts/package.json` e `scripts/package-lock.json`: definicao da claim com Firebase Admin SDK e Application Default Credentials; nenhuma service account foi adicionada.
+- Adicionados `test/admin_service_test.dart`, `test/admin_settings_visibility_test.dart` e `test/settings_navigation_test.dart`.
+- Atualizados `README.md` e `doc/DECISIONS.md` (decisao D-023) com configuracao, divergencias, deploy e limitacoes.
+- Na exclusao definitiva, imagens Firebase Storage sao removidas. Cloudinary requer servico privilegiado. Apagar a conta Auth de outra pessoa permanece como TODO para Cloud Function/Admin SDK.
 
-## 4. Estado tecnico atual
-- `git diff --check`: passou. `node --check firebase/tests/firestore.rules.test.js` e `node --check tools/migrate_firestore.js`: passaram.
-- `flutter analyze`, `flutter test`, `flutter build web` e build do painel nao iniciaram: `flutter` nao encontrado no PATH; `C:\Users\brend\Desktop\flutter\bin\flutter.bat` nao existe. Sem total de testes aprovado.
-- `npm.cmd run test:rules` em `firebase/` falhou antes do Emulator com `spawn java ENOENT`. Nenhum dos 16 testes de regras foi executado.
-- Existem 45 casos Flutter em 20 arquivos e 16 casos Emulator em um arquivo, segundo contagem estatica; nenhum resultado de execucao e inferido dessa contagem.
-- Colecoes canonicas: `users`, `occurrences`, `works`, `categories`, `statuses`, `supports`, `road_blocks`, `notifications`, `audit_logs`, `reports`. Principais campos de ocorrencia incluem `userId`, `categoryId`, `descricao`, `photoUrl?`, `impacto`, `lat`, `lng`, `bairro`, `status`, `visivel`, `apoiosCount`, `criadoEm`, `atualizadoEm`. Roles: `citizen`, `manager`, `admin`.
-- Padrao segue `StatefulWidget`/`setState`, `StreamBuilder` e Firebase injetavel. Variaveis Cloudinary: `CLOUDINARY_CLOUD_NAME` e `CLOUDINARY_UPLOAD_PRESET`; nenhum API secret no cliente.
-- A busca nos arquivos atualmente rastreados nao encontrou literal de API key Firebase nem atribuicao de segredo Cloudinary. Configuracao Firebase gerada esta fora do indice atual, mas permanece no historico anterior como arquivo cliente publico.
+### 3. Decisoes tomadas
+- D-023: a autorizacao do painel usa o custom claim `role: "admin"`; o papel gravado no perfil nao concede privilegios administrativos. O nome da nova colecao de trilha e `auditoria`; `audit_logs` permanece por compatibilidade.
+- Status suportados incluem os antigos e `aberta`, `em_analise`, `em_andamento`, `resolvida`, `rejeitada` e `duplicada`. Rejeicao/duplicidade exige justificativa. A transicao grava historico, notifica o autor e audita na mesma transacao.
+- Exclusao normal e logica (`visivel=false`, `excluidoEm`, `excluidoPor`); exclusao definitiva requer confirmacao adicional.
+- Promocao/rebaixamento nao e oferecida na UI; apenas script Admin SDK. O script usa ADC e requer `GCLOUD_PROJECT`/projeto configurado, sem credenciais versionadas.
+- Exclusao do Firebase Auth de terceiros e de imagens Cloudinary nao pode ser feita com seguranca pelo cliente atual; ficou documentada como trabalho futuro/manual.
 
-## 5. Problemas e riscos em aberto
-- Aceite ponta a ponta nao confirmado em execucao. Faltam Flutter/Dart, JDK e configuracao de servicos.
-- Restricoes da chave Firebase, login e Firestore devem ser conferidos no Console. Nenhum deploy foi feito.
-- TalkBack, VoiceOver, teclado fisico, texto a 200%, contraste em dispositivos e usabilidade com participantes ainda nao foram verificados por humanos.
-- Documentacao consolidada historica pode conflitar com o codigo atual; a divergencia esta listada no relatorio final.
-- Alteracoes locais preexistentes do usuario em Dart e `doc/figma/` foram preservadas e ficaram fora dos commits desta fase.
+### 4. Estado tecnico atual
+- `flutter test`: 52 testes passaram, sem falhas.
+- `flutter analyze`: sem erros de compilacao, mas termina com 35 itens informativos; inclui deprecacoes Material preexistentes e sugestoes de estilo em `AdminService`. Resultado nao e analyze limpo.
+- `git diff --check`: passou. `node --check firebase/tests/firestore.rules.test.js`: passou.
+- `firebase deploy --only firestore:rules --dry-run`: passou; `cloud.firestore: rules file firebase/firestore.rules compiled successfully` e `Dry run complete!`.
+- `npm.cmd run test:rules` em `firebase/`: bloqueado antes de iniciar o Emulator, pois o ambiente tem Java 8 e o Firebase Emulator requer JDK 11 ou superior. O deploy real e os testes do Emulator ainda estao pendentes.
+- `firebase/firestore.rules`: nao restaram literais `/databases/$(database)/documents/` em chamadas de documento; todas usam `docPath`. Verificacao estatica confirmou chamadas `get`/`exists`/`getAfter`/`existsAfter` em uma linha.
+- Instalacao npm de `scripts/` concluiu; Node local e 24.19.0 (fora das versoes engines documentadas 18/20/22) e npm reportou vulnerabilidades moderadas. Nao foi executado `npm audit fix`.
+- State management: `StatefulWidget`/`setState`, `StreamBuilder` e Firebase injetavel, conforme padroes existentes.
+- Colecoes relevantes: `users`, `occurrences`, `works`, `categories`, `statuses`, `supports`, `road_blocks`, `notifications`, `audit_logs` e `auditoria`. Perfil usa roles existentes `citizen`, `manager`, `admin`; claim Firebase Auth `role: "admin"` habilita o painel.
+- Status de ocorrencia incluem `registrada`, `aberta`, `em_analise`, `andamento`, `em_andamento`, `resolvida`, `rejeitada`, `duplicada`. `Occurrence.fromDoc` permanece tolerante a documentos antigos sem novos campos.
+- Indice adicionado: `occurrences(userId ASC, criadoEm DESC)`.
+- Configuracoes Cloudinary existentes: `CLOUDINARY_CLOUD_NAME` e `CLOUDINARY_UPLOAD_PRESET`; nenhuma API secret no cliente. O script admin usa ADC e nao inclui service account.
+- Alteracoes preexistentes do usuario continuam no worktree, incluindo arquivos de assets, `lib/main.dart`, indicadores, testes e configuracao. Nao foram descartadas nem commitadas junto com este trabalho.
 
-## 6. Acoes manuais pendentes
-1. Disponibilizar Flutter 3.50.1/Dart 3.14 e executar `dart format` nos arquivos alterados, `flutter analyze`, `flutter test`, `flutter build web` e `flutter build web --target=lib/admin/main_admin.dart --output=build/web-admin`.
-2. Disponibilizar JDK 17 (minimo 11 compativel com Firebase CLI) e executar `cd firebase; npm.cmd run test:rules`; corrigir falhas reais.
-3. Revisar restricoes de chaves Firebase, habilitar Authentication/Firestore e criar primeiro perfil `manager`/`admin` por processo autorizado.
-4. Revisar e, apos testes, publicar regras/indices com `npx --prefix firebase firebase deploy --only firestore --project olharurbano-e9203`.
-5. Configurar FlutterFire em clones novos; configurar preset Cloudinary unsigned com `CLOUDINARY_CLOUD_NAME` e `CLOUDINARY_UPLOAD_PRESET`.
-6. Substituir placeholders de logo/mascote e executar os checklists de acessibilidade, usabilidade, retencao e consentimento institucional.
-7. Se a politica tratar a chave publica de cliente do historico como material a remover, avaliar restricao/rotacao e limpeza coordenada do historico Git.
+### 5. Problemas e riscos em aberto
+- Regras e testes ainda precisam ser executados no Firebase Emulator com JDK 11+; deploy nao realizado.
+- `flutter analyze` ainda reporta 35 informacoes, inclusive algumas do codigo novo. O requisito de analyze sem avisos/informacoes nao foi atendido.
+- Exclusao de conta Firebase Auth de terceiros e limpeza de recursos Cloudinary precisam de Cloud Function/Admin SDK com credenciais servidoras.
+- Acoes que exigem Firebase Console, validacao operacional e acessibilidade/usabilidade manual continuam pendentes.
+- O worktree esta sujo por alteracoes preexistentes e novas; nao assumir que todo arquivo modificado pertence exclusivamente a esta tarefa.
 
-## 7. Proximo passo exato
-Executar os comandos e validacoes manuais listados em `doc/VERIFICACAO-FINAL.md` quando Flutter/Dart, JDK e servicos estiverem configurados; corrigir apenas defeitos confirmados e registrar os resultados. Nenhuma outra fase foi iniciada.
+### 6. Acoes manuais pendentes
+1. Disponibilizar JDK 11+ (preferencialmente 17) e rodar `cd firebase; npm.cmd run test:rules`; corrigir erros reais antes de publicar.
+2. Rodar `flutter analyze` e decidir/corrigir as 35 informacoes sem migrar importacoes Material fora do escopo; `flutter test` ja passou com 52 testes.
+3. Configurar ADC com `gcloud auth application-default login`; definir o projeto Firebase; executar `node scripts/set_admin_claim.js admin@exemplo.com` para conceder a primeira claim admin. Nao salvar service account no repositorio.
+4. Apos Emulator verde, publicar regras e indices: `firebase deploy --only firestore:rules` e `firebase deploy --only firestore:indexes` (selecionar o projeto correto).
+5. Configurar/revisar no Firebase Console roles e acesso; testar bloqueio, moderacao, notificacao e auditoria com usuarios de teste.
+6. Planejar Cloud Function/Admin SDK para apagar conta Auth e recursos Cloudinary; testar Storage e acessibilidade manualmente.
 
-## 8. Prompt de retomada
-Continue a auditoria final do Olhar Urbano. Leia `AGENTS.md`, `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md`, `doc/documentacao-consolidada.md` e `doc/VERIFICACAO-FINAL.md`. Flutter/Dart nao estavam disponiveis e o Emulator falhou antes de iniciar por falta de Java; execute os comandos listados no relatorio e nao declare aceite sem resultados reais. Preserve alteracoes locais do usuario em Dart e `doc/figma/`. Nenhum deploy foi realizado.
+### 7. Proximo passo exato
+Disponibilizar JDK 11+ e executar `cd firebase; npm.cmd run test:rules`. Resolver quaisquer falhas reais de regras/testes; em seguida rodar novamente `flutter analyze` e `flutter test`. O dry-run do deploy das regras ja compilou com sucesso; a publicacao real de regras/indices permanece manual. Preservar todas as alteracoes preexistentes do worktree.
+
+### 8. Prompt de retomada
+Voce esta continuando um projeto Flutter/Firebase. Leia `doc/HANDOFF.md`, `doc/PLAN.md`, `doc/DECISIONS.md` e `doc/documentacao-consolidada.md`, depois continue a partir da validacao das regras do painel administrativo sem refazer o que estiver marcado como concluido. Comece por disponibilizar JDK 11+ e executar `cd firebase; npm.cmd run test:rules`; preserve as alteracoes locais preexistentes.

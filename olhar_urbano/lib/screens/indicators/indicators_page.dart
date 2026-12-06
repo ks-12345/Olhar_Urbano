@@ -56,8 +56,7 @@ class _PublicIndicatorsPageState extends State<PublicIndicatorsPage> {
           final startAt = _period.startAt(data.generatedAt);
           final records = data.records.where(
             (record) =>
-                startAt == null && _period == IndicatorPeriod.all ||
-                !record.createdAt.isBefore(startAt!),
+                startAt == null || !record.createdAt.isBefore(startAt),
           );
           final categories = _countBy(records, (record) => record.categoryId);
           final statuses = _countBy(records, (record) => record.status);

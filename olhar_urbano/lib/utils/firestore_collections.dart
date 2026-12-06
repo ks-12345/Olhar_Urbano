@@ -10,6 +10,7 @@ class FirestoreCollections {
   static const roadBlocks = 'road_blocks';
   static const notifications = 'notifications';
   static const auditLogs = 'audit_logs';
+  static const auditoria = 'auditoria';
   static const reports = 'reports';
 
   static const all = <String>[
@@ -22,6 +23,7 @@ class FirestoreCollections {
     roadBlocks,
     notifications,
     auditLogs,
+    auditoria,
     reports,
   ];
 }

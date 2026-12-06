@@ -85,6 +85,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('todo o período inclui ocorrências antigas', (
+    WidgetTester tester,
+  ) async {
+    final firestore = FakeFirebaseFirestore();
+    final now = DateTime(2026, 12, 1, 12);
+    await firestore.collection('occurrences').doc('old-visible').set({
+      'categoryId': 'infraestrutura',
+      'status': 'registrada',
+      'bairro': 'Centro',
+      'visivel': true,
+      'criadoEm': Timestamp.fromDate(now.subtract(const Duration(days: 90))),
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PublicIndicatorsPage(
+            service: PublicIndicatorsService(
+              firestore: firestore,
+              clock: () => now,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Nenhuma ocorrência encontrada neste período'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(DropdownButtonFormField<IndicatorPeriod>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Todo o período'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Infraestrutura'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('apresenta erro e ação para tentar novamente', (
     WidgetTester tester,
   ) async {

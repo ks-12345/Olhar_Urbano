@@ -6,8 +6,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function docPath(col, docId) {
+      return path('/databases/' + database + '/documents/' + col + '/' + docId);
+    }
+
     function profilePath(uid) {
-      return /databases/$(database)/documents/users/$(uid);
+      return docPath('users', uid);
     }
 
     function hasProfile() {
@@ -18,12 +22,12 @@ service cloud.firestore {
       return get(profilePath(request.auth.uid)).data.role;
     }
 
-    function isManager() {
-      return hasProfile() && currentRole() in ['manager', 'admin'];
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
     }
 
-    function isAdmin() {
-      return hasProfile() && currentRole() == 'admin';
+    function isManager() {
+      return isAdmin() || (hasProfile() && currentRole() in ['manager', 'admin']);
     }
 
     function isValidRole(role) {
@@ -31,7 +35,10 @@ service cloud.firestore {
     }
 
     function isValidOccurrenceStatus(status) {
-      return status in ['registrada', 'em_analise', 'em_andamento', 'resolvida'];
+      return status in [
+        'registrada', 'aberta', 'em_analise', 'em_andamento', 'resolvida',
+        'rejeitada', 'duplicada'
+      ];
     }
 
     function isValidModerationStatus(status) {
@@ -40,12 +47,17 @@ service cloud.firestore {
 
     function validUser(data) {
       return data.keys().hasAll(['nome', 'email', 'role', 'criadoEm'])
-        && data.keys().hasOnly(['nome', 'email', 'role', 'fcmToken', 'criadoEm'])
+        && data.keys().hasOnly([
+          'nome', 'email', 'role', 'fcmToken', 'criadoEm', 'bloqueado',
+          'lastAdminAuditId'
+        ])
         && data.nome is string && data.nome.size() >= 3 && data.nome.size() <= 120
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 254
         && isValidRole(data.role)
         && data.criadoEm is timestamp
-        && (!('fcmToken' in data) || data.fcmToken is string);
+        && (!('fcmToken' in data) || data.fcmToken is string)
+        && (!('bloqueado' in data) || data.bloqueado is bool)
+        && (!('lastAdminAuditId' in data) || data.lastAdminAuditId is string);
     }
 
     function validOccurrence(data) {
@@ -57,7 +69,8 @@ service cloud.firestore {
           'userId', 'categoryId', 'descricao', 'photoUrl', 'lat', 'lng',
           'bairro', 'status', 'visivel', 'previsaoResolucao', 'criadoEm',
           'atualizadoEm', 'impacto', 'apoiosCount', 'moderationStatus',
-          'lastAuditLogId', 'lastNotificationId'
+          'lastAuditLogId', 'lastNotificationId', 'statusHistorico',
+          'lastAdminAuditId', 'excluidoEm', 'excluidoPor'
         ])
         && data.userId is string
         && data.categoryId is string && data.categoryId.size() > 0
@@ -78,6 +91,10 @@ service cloud.firestore {
               || (data.moderationStatus != 'normal' && !data.visivel))))
         && (!('lastAuditLogId' in data) || data.lastAuditLogId is string)
         && (!('lastNotificationId' in data) || data.lastNotificationId is string)
+        && (!('statusHistorico' in data) || data.statusHistorico is list)
+        && (!('lastAdminAuditId' in data) || data.lastAdminAuditId is string)
+        && (!('excluidoEm' in data) || data.excluidoEm is timestamp)
+        && (!('excluidoPor' in data) || data.excluidoPor is string)
         && data.criadoEm is timestamp && data.atualizadoEm is timestamp
         && (!('photoUrl' in data)
           || (data.photoUrl is string
@@ -157,6 +174,83 @@ service cloud.firestore {
           && data.after.moderationStatus == 'duplicidade');
     }
 
+    function activeAccount(uid) {
+      return exists(profilePath(uid))
+        && get(profilePath(uid)).data.get('bloqueado', false) == false;
+    }
+
+    function validAdminAudit(data) {
+      return data.keys().hasAll([
+          'acao', 'alvoTipo', 'alvoId', 'adminUid', 'adminEmail',
+          'antes', 'depois', 'criadoEm'
+        ])
+        && data.keys().hasOnly([
+          'acao', 'alvoTipo', 'alvoId', 'adminUid', 'adminEmail',
+          'antes', 'depois', 'criadoEm', 'justificativa'
+        ])
+        && data.acao in [
+          'status_alterado', 'ocorrencia_editada', 'ocorrencia_ocultada',
+          'ocorrencia_exibida', 'ocorrencia_excluida_logicamente',
+          'ocorrencia_apagada_definitivamente', 'usuario_bloqueado',
+          'usuario_desbloqueado', 'usuario_nome_editado',
+          'usuario_dados_apagados'
+        ]
+        && data.alvoTipo in ['occurrence', 'user']
+        && data.alvoId is string && data.alvoId.size() > 0
+        && data.adminUid is string
+        && data.adminEmail is string
+        && data.antes is map && data.depois is map
+        && data.criadoEm is timestamp
+        && (!('justificativa' in data)
+          || (data.justificativa is string && data.justificativa.size() > 0));
+    }
+
+    function adminAuditReference(targetType, targetId) {
+      let auditPath = docPath('auditoria', request.resource.data.lastAdminAuditId);
+      return request.resource.data.lastAdminAuditId is string
+        && existsAfter(auditPath)
+        && getAfter(auditPath).data.adminUid == request.auth.uid
+        && getAfter(auditPath).data.alvoTipo == targetType
+        && getAfter(auditPath).data.alvoId == targetId
+        && validAdminAudit(getAfter(auditPath).data);
+    }
+
+    function validAdminStatusHistory() {
+      let previous = resource.data.get('statusHistorico', []);
+      let current = request.resource.data.get('statusHistorico', []);
+      return (request.resource.data.status == resource.data.status
+          && current == previous)
+        || (request.resource.data.status != resource.data.status
+          && current is list
+          && current.size() == previous.size() + 1
+          && current[current.size() - 1] is map
+          && current[current.size() - 1].statusAnterior == resource.data.status
+          && current[current.size() - 1].statusNovo == request.resource.data.status
+          && current[current.size() - 1].adminUid == request.auth.uid
+          && current[current.size() - 1].data is timestamp
+          && ((request.resource.data.status in ['rejeitada', 'duplicada']
+              && current[current.size() - 1].justificativa is string
+              && current[current.size() - 1].justificativa.size() > 0)
+            || !(request.resource.data.status in ['rejeitada', 'duplicada'])));
+    }
+
+    function validAdminStatusNotification(id) {
+      return (request.resource.data.status == resource.data.status
+          && request.resource.data.get('lastNotificationId', '')
+            == resource.data.get('lastNotificationId', ''))
+        || (request.resource.data.status != resource.data.status
+          && request.resource.data.lastNotificationId is string
+          && request.resource.data.lastNotificationId
+            != resource.data.get('lastNotificationId', '')
+          && !exists(docPath('notifications', request.resource.data.lastNotificationId))
+          && existsAfter(docPath('notifications', request.resource.data.lastNotificationId))
+          && getAfter(docPath('notifications', request.resource.data.lastNotificationId)).data.userId
+            == resource.data.userId
+          && getAfter(docPath('notifications', request.resource.data.lastNotificationId)).data.occurrenceId
+            == id
+          && getAfter(docPath('notifications', request.resource.data.lastNotificationId)).data.lida == false);
+    }
+
     function validRoadBlock(data) {
       return data.keys().hasAll([
           'titulo', 'descricao', 'status', 'criadoPor', 'criadoEm'
@@ -202,19 +296,35 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isManager());
+      allow read: if signedIn() && (request.auth.uid == uid || isManager() || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid
         && validUser(request.resource.data)
-        && request.resource.data.role == 'citizen';
+        && request.resource.data.role == 'citizen'
+        && request.resource.data.get('bloqueado', false) == false
+        && !('lastAdminAuditId' in request.resource.data);
       allow update: if validUser(request.resource.data) && (
         (signedIn() && request.auth.uid == uid
           && request.resource.data.role == resource.data.role
           && request.resource.data.criadoEm == resource.data.criadoEm
+          && request.resource.data.get('bloqueado', false)
+            == resource.data.get('bloqueado', false)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['nome', 'email', 'fcmToken']))
-        || isAdmin()
+        || (isAdmin()
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['nome', 'email', 'fcmToken', 'bloqueado', 'lastAdminAuditId'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasAll(['lastAdminAuditId'])
+          && adminAuditReference('user', uid))
       );
-      allow delete: if false;
+      allow delete: if isAdmin()
+        && existsAfter(docPath('auditoria', 'delete_user_' + uid + '_' + request.auth.uid))
+        && validAdminAudit(getAfter(docPath('auditoria', 'delete_user_' + uid + '_' + request.auth.uid)).data)
+        && getAfter(docPath('auditoria', 'delete_user_' + uid + '_' + request.auth.uid)).data.acao == 'usuario_dados_apagados'
+        && getAfter(docPath('auditoria', 'delete_user_' + uid + '_' + request.auth.uid)).data.adminUid == request.auth.uid
+        && getAfter(docPath('auditoria', 'delete_user_' + uid + '_' + request.auth.uid)).data.alvoId == uid;
     }
 
     match /categories/{id} {
@@ -231,7 +341,9 @@ service cloud.firestore {
       allow read: if resource.data.visivel == true
         || (signedIn() && resource.data.userId == request.auth.uid)
         || isManager();
+
       allow create: if signedIn() && validOccurrence(request.resource.data)
+        && activeAccount(request.auth.uid)
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'registrada'
         && request.resource.data.visivel == true
@@ -239,91 +351,122 @@ service cloud.firestore {
         && request.resource.data.apoiosCount == 0
         && !('lastAuditLogId' in request.resource.data)
         && !('lastNotificationId' in request.resource.data)
+        && !('statusHistorico' in request.resource.data)
+        && !('lastAdminAuditId' in request.resource.data)
+        && !('excluidoEm' in request.resource.data)
+        && !('excluidoPor' in request.resource.data)
         && !('previsaoResolucao' in request.resource.data);
-      allow update: if validOccurrence(request.resource.data) && 
-        (signedIn() && resource.data.userId == request.auth.uid
-          && request.resource.data.userId == resource.data.userId
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['descricao', 'photoUrl', 'atualizadoEm']))
-        || (signedIn()
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['apoiosCount'])
-          && request.resource.data.apoiosCount
-            == resource.data.get('apoiosCount', 0) + 1
-          && !exists(/databases/$(database)/documents/supports/$(id + '_' + request.auth.uid))
-          && getAfter(/databases/$(database)/documents/supports/$(id + '_' + request.auth.uid)).data.userId
-            == request.auth.uid
-          && getAfter(/databases/$(database)/documents/supports/$(id + '_' + request.auth.uid)).data.occurrenceId
-            == id)
-        || (isManager()
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly([
-              'status', 'visivel', 'previsaoResolucao', 'atualizadoEm',
-              'moderationStatus', 'lastAuditLogId', 'lastNotificationId'
-            ])
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasAll(['atualizadoEm', 'lastAuditLogId'])
-          && request.resource.data.lastAuditLogId is string
-          && request.resource.data.lastAuditLogId
-            != resource.data.get('lastAuditLogId', '')
-          && existsAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId))
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.actorId
-            == request.auth.uid
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.targetCollection
-            == 'occurrences'
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.targetId
-            == id
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.before.status
-            == resource.data.status
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.before.visivel
-            == resource.data.visivel
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.before.moderationStatus
-            == resource.data.get('moderationStatus', 'normal')
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.status
-            == request.resource.data.status
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.visivel
-            == request.resource.data.visivel
-          && getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data.after.moderationStatus
-            == request.resource.data.get('moderationStatus', 'normal')
-          && validAuditAction(getAfter(/databases/$(database)/documents/audit_logs/$(request.resource.data.lastAuditLogId)).data)
-          && (
-            (request.resource.data.status == resource.data.status
-              && request.resource.data.get('lastNotificationId', '')
-                == resource.data.get('lastNotificationId', ''))
-            || (request.resource.data.status != resource.data.status
-              && request.resource.data.lastNotificationId is string
-              && request.resource.data.lastNotificationId
-                != resource.data.get('lastNotificationId', '')
-              && !exists(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId))
-              && existsAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId))
-              && getAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId)).data.userId
-                == resource.data.userId
-              && getAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId)).data.occurrenceId
-                == id
-              && getAfter(/databases/$(database)/documents/notifications/$(request.resource.data.lastNotificationId)).data.lida
-                == false)
+
+      // 1) Autor edita o proprio conteudo
+      allow update: if validOccurrence(request.resource.data)
+        && signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['descricao', 'photoUrl', 'categoryId', 'bairro', 'impacto', 'atualizadoEm']);
+
+      // 2) Apoio (+1)
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['apoiosCount'])
+        && request.resource.data.apoiosCount == resource.data.get('apoiosCount', 0) + 1
+        && !exists(docPath('supports', id + '_' + request.auth.uid))
+        && getAfter(docPath('supports', id + '_' + request.auth.uid)).data.userId == request.auth.uid
+        && getAfter(docPath('supports', id + '_' + request.auth.uid)).data.occurrenceId == id;
+
+      // 3) Admin (status, edicao, ocultar, exclusao logica)
+      allow update: if isAdmin()
+        && validOccurrence(request.resource.data)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'descricao', 'photoUrl', 'categoryId', 'bairro', 'impacto',
+          'status', 'visivel', 'previsaoResolucao', 'atualizadoEm',
+          'moderationStatus', 'statusHistorico', 'lastAdminAuditId',
+          'lastNotificationId', 'excluidoEm', 'excluidoPor'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasAll(['atualizadoEm', 'lastAdminAuditId'])
+        && adminAuditReference('occurrence', id)
+        && validAdminStatusHistory()
+        && validAdminStatusNotification(id);
+
+      // 4) Gestor (fluxo antigo com audit_logs)
+      allow update: if isManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'visivel', 'previsaoResolucao', 'atualizadoEm',
+          'moderationStatus', 'lastAuditLogId', 'lastNotificationId'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasAll(['atualizadoEm', 'lastAuditLogId'])
+        && request.resource.data.lastAuditLogId is string
+        && request.resource.data.lastAuditLogId != resource.data.get('lastAuditLogId', '')
+        && existsAfter(docPath('audit_logs', request.resource.data.lastAuditLogId))
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.actorId == request.auth.uid
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.targetCollection == 'occurrences'
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.targetId == id
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.before.status == resource.data.status
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.before.visivel == resource.data.visivel
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.before.moderationStatus == resource.data.get('moderationStatus', 'normal')
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.after.status == request.resource.data.status
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.after.visivel == request.resource.data.visivel
+        && getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data.after.moderationStatus == request.resource.data.get('moderationStatus', 'normal')
+        && validAuditAction(getAfter(docPath('audit_logs', request.resource.data.lastAuditLogId)).data)
+        && (
+          (request.resource.data.status == resource.data.status
+            && request.resource.data.get('lastNotificationId', '')
+              == resource.data.get('lastNotificationId', ''))
+          || (request.resource.data.status != resource.data.status
+            && request.resource.data.lastNotificationId is string
+            && request.resource.data.lastNotificationId != resource.data.get('lastNotificationId', '')
+            && !exists(docPath('notifications', request.resource.data.lastNotificationId))
+            && existsAfter(docPath('notifications', request.resource.data.lastNotificationId))
+            && getAfter(docPath('notifications', request.resource.data.lastNotificationId)).data.userId == resource.data.userId
+            && getAfter(docPath('notifications', request.resource.data.lastNotificationId)).data.occurrenceId == id
+            && getAfter(docPath('notifications', request.resource.data.lastNotificationId)).data.lida == false)
+        );
+
+      allow delete: if isAdmin()
+        && (
+          (
+            existsAfter(docPath('auditoria', 'delete_occurrence_' + id + '_' + request.auth.uid))
+            && getAfter(docPath('auditoria', 'delete_occurrence_' + id + '_' + request.auth.uid)).data.acao
+              == 'ocorrencia_apagada_definitivamente'
+            && getAfter(docPath('auditoria', 'delete_occurrence_' + id + '_' + request.auth.uid)).data.adminUid
+              == request.auth.uid
+            && getAfter(docPath('auditoria', 'delete_occurrence_' + id + '_' + request.auth.uid)).data.alvoId == id
           )
-      );
-      allow delete: if isAdmin();
+          || (
+            existsAfter(docPath('auditoria', 'delete_user_' + resource.data.userId + '_' + request.auth.uid))
+            && getAfter(docPath('auditoria', 'delete_user_' + resource.data.userId + '_' + request.auth.uid)).data.acao
+              == 'usuario_dados_apagados'
+          )
+        );
     }
 
     match /supports/{supportId} {
       allow read: if signedIn()
         && (resource.data.userId == request.auth.uid || isManager());
       allow create: if signedIn()
+        && activeAccount(request.auth.uid)
         && request.resource.data.keys().hasAll(['occurrenceId', 'userId', 'criadoEm'])
         && request.resource.data.keys().hasOnly(['occurrenceId', 'userId', 'criadoEm'])
         && request.resource.data.occurrenceId is string
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.criadoEm is timestamp
         && supportId == request.resource.data.occurrenceId + '_' + request.auth.uid
-        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId))
-        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.visivel == true
-        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.apoiosCount
-          == get(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.get('apoiosCount', 0) + 1;
+        && exists(docPath('occurrences', request.resource.data.occurrenceId))
+        && get(docPath('occurrences', request.resource.data.occurrenceId)).data.visivel == true
+        && getAfter(docPath('occurrences', request.resource.data.occurrenceId)).data.apoiosCount
+          == get(docPath('occurrences', request.resource.data.occurrenceId)).data.get('apoiosCount', 0) + 1;
       allow update: if false;
-      allow delete: if false;
+      allow delete: if isAdmin()
+        && (
+          existsAfter(docPath('auditoria', 'delete_user_' + resource.data.userId + '_' + request.auth.uid))
+          || (
+            exists(docPath('occurrences', resource.data.occurrenceId))
+            && existsAfter(docPath('auditoria', 'delete_user_' + get(docPath('occurrences', resource.data.occurrenceId)).data.userId + '_' + request.auth.uid))
+          )
+        );
     }
 
     match /works/{id} {
@@ -349,7 +492,7 @@ service cloud.firestore {
     match /notifications/{id} {
       allow read: if signedIn()
         && resource.data.userId == request.auth.uid;
-      allow create: if isManager()
+      allow create: if (isManager() || isAdmin())
         && request.resource.data.keys().hasAll(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
         && request.resource.data.keys().hasOnly(['userId', 'occurrenceId', 'mensagem', 'lida', 'criadoEm'])
         && request.resource.data.userId is string
@@ -368,13 +511,14 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow read: if signedIn()
         && (resource.data.reporterId == request.auth.uid || isManager());
-      allow create: if signedIn() && validReport(request.resource.data)
+      allow create: if signedIn() && activeAccount(request.auth.uid)
+        && validReport(request.resource.data)
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.status == 'pendente'
         && reportId == request.resource.data.occurrenceId + '_' + request.auth.uid
-        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId))
-        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.occurrenceId)).data.visivel == true
-        && !exists(/databases/$(database)/documents/reports/$(reportId));
+        && exists(docPath('occurrences', request.resource.data.occurrenceId))
+        && get(docPath('occurrences', request.resource.data.occurrenceId)).data.visivel == true
+        && !exists(docPath('reports', reportId));
       allow update: if isManager() && validReport(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && resource.data.status == 'pendente'
@@ -387,22 +531,56 @@ service cloud.firestore {
       allow create: if isManager() && validAuditLog(request.resource.data)
         && request.resource.data.actorId == request.auth.uid
         && validAuditAction(request.resource.data)
-        && exists(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId))
-        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.status
+        && exists(docPath('occurrences', request.resource.data.targetId))
+        && get(docPath('occurrences', request.resource.data.targetId)).data.status
           == request.resource.data.before.status
-        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.visivel
+        && get(docPath('occurrences', request.resource.data.targetId)).data.visivel
           == request.resource.data.before.visivel
-        && get(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.get('moderationStatus', 'normal')
+        && get(docPath('occurrences', request.resource.data.targetId)).data.get('moderationStatus', 'normal')
           == request.resource.data.before.moderationStatus
-        && existsAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId))
-        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.lastAuditLogId
+        && existsAfter(docPath('occurrences', request.resource.data.targetId))
+        && getAfter(docPath('occurrences', request.resource.data.targetId)).data.lastAuditLogId
           == id
-        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.status
+        && getAfter(docPath('occurrences', request.resource.data.targetId)).data.status
           == request.resource.data.after.status
-        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.visivel
+        && getAfter(docPath('occurrences', request.resource.data.targetId)).data.visivel
           == request.resource.data.after.visivel
-        && getAfter(/databases/$(database)/documents/occurrences/$(request.resource.data.targetId)).data.get('moderationStatus', 'normal')
+        && getAfter(docPath('occurrences', request.resource.data.targetId)).data.get('moderationStatus', 'normal')
           == request.resource.data.after.moderationStatus;
+      allow update, delete: if false;
+    }
+
+    match /auditoria/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && validAdminAudit(request.resource.data)
+        && request.resource.data.adminUid == request.auth.uid
+        && (
+          (
+            request.resource.data.alvoTipo == 'occurrence'
+            && request.resource.data.acao == 'ocorrencia_apagada_definitivamente'
+            && exists(docPath('occurrences', request.resource.data.alvoId))
+            && !existsAfter(docPath('occurrences', request.resource.data.alvoId))
+          )
+          || (
+            request.resource.data.alvoTipo == 'occurrence'
+            && request.resource.data.acao != 'ocorrencia_apagada_definitivamente'
+            && existsAfter(docPath('occurrences', request.resource.data.alvoId))
+            && getAfter(docPath('occurrences', request.resource.data.alvoId)).data.lastAdminAuditId == id
+          )
+          || (
+            request.resource.data.alvoTipo == 'user'
+            && request.resource.data.acao == 'usuario_dados_apagados'
+            && exists(docPath('users', request.resource.data.alvoId))
+            && !existsAfter(docPath('users', request.resource.data.alvoId))
+          )
+          || (
+            request.resource.data.alvoTipo == 'user'
+            && request.resource.data.acao != 'usuario_dados_apagados'
+            && existsAfter(docPath('users', request.resource.data.alvoId))
+            && getAfter(docPath('users', request.resource.data.alvoId)).data.lastAdminAuditId == id
+          )
+        );
       allow update, delete: if false;
     }
   }
