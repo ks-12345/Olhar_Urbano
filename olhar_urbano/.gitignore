@@ -49,3 +49,4 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 /android/app/google-services.json
+Add-Content .gitignore "`nolhar_urbano.zip"
