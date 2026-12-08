@@ -14,20 +14,26 @@ service cloud.firestore {
       return docPath('users', uid);
     }
 
-    function hasProfile() {
-      return signedIn() && exists(profilePath(request.auth.uid));
+    function currentRole() {
+      return profileData(request.auth.uid).get('role', 'citizen');
     }
 
-    function currentRole() {
-      return get(profilePath(request.auth.uid)).data.role;
+    function profileData(uid) {
+      return get(profilePath(uid)).data;
     }
 
     function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+      return signedIn()
+        && exists(profilePath(request.auth.uid))
+        && currentRole() == 'admin'
+        && profileData(request.auth.uid).get('bloqueado', false) == false;
     }
 
     function isManager() {
-      return isAdmin() || (hasProfile() && currentRole() in ['manager', 'admin']);
+      return isAdmin() || (signedIn()
+        && exists(profilePath(request.auth.uid))
+        && currentRole() == 'manager'
+        && profileData(request.auth.uid).get('bloqueado', false) == false);
     }
 
     function isValidRole(role) {
@@ -193,7 +199,7 @@ service cloud.firestore {
           'ocorrencia_exibida', 'ocorrencia_excluida_logicamente',
           'ocorrencia_apagada_definitivamente', 'usuario_bloqueado',
           'usuario_desbloqueado', 'usuario_nome_editado',
-          'usuario_dados_apagados'
+          'usuario_dados_apagados', 'usuario_papel_alterado'
         ]
         && data.alvoTipo in ['occurrence', 'user']
         && data.alvoId is string && data.alvoId.size() > 0
@@ -311,13 +317,21 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['nome', 'email', 'fcmToken']))
         || (isAdmin()
-          && request.resource.data.role == resource.data.role
+          && uid != request.auth.uid
+          && (request.resource.data.role == resource.data.role
+            || request.resource.data.role in ['citizen', 'admin'])
           && request.resource.data.criadoEm == resource.data.criadoEm
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['nome', 'email', 'fcmToken', 'bloqueado', 'lastAdminAuditId'])
+            .hasOnly(['nome', 'email', 'fcmToken', 'bloqueado', 'role', 'lastAdminAuditId'])
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasAll(['lastAdminAuditId'])
-          && adminAuditReference('user', uid))
+          && adminAuditReference('user', uid)
+          && (request.resource.data.role == resource.data.role
+            || (getAfter(docPath('auditoria', request.resource.data.lastAdminAuditId)).data.acao == 'usuario_papel_alterado'
+              && getAfter(docPath('auditoria', request.resource.data.lastAdminAuditId)).data.antes.keys().hasOnly(['role'])
+              && getAfter(docPath('auditoria', request.resource.data.lastAdminAuditId)).data.depois.keys().hasOnly(['role'])
+              && getAfter(docPath('auditoria', request.resource.data.lastAdminAuditId)).data.antes.role == resource.data.role
+              && getAfter(docPath('auditoria', request.resource.data.lastAdminAuditId)).data.depois.role == request.resource.data.role)))
       );
       allow delete: if isAdmin()
         && existsAfter(docPath('auditoria', 'delete_user_' + uid + '_' + request.auth.uid))

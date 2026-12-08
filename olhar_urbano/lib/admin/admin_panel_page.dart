@@ -545,6 +545,7 @@ class AdminUsersPage extends StatefulWidget {
 class _AdminUsersPageState extends State<AdminUsersPage> {
   final _searchController = TextEditingController();
   String _search = '';
+  bool _userActionLoading = false;
 
   @override
   void dispose() {
@@ -612,10 +613,16 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                     return Card(
                       child: ListTile(
                         title: Text(data['nome'] as String? ?? 'Sem nome'),
-                        subtitle: Text(
-                          '${data['email'] as String? ?? 'Sem e-mail'} · '
-                          '$role'
-                          '${blocked ? ' · Bloqueado' : ''}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(data['email'] as String? ?? 'Sem e-mail'),
+                            const SizedBox(height: 4),
+                            Wrap(spacing: 6, children: [
+                              Chip(label: Text(_roleLabel(role))),
+                              if (blocked) const Chip(label: Text('Bloqueado')),
+                            ]),
+                          ],
                         ),
                         trailing: IconButton(
                           tooltip: 'Ver detalhes e ações do usuário',
@@ -668,10 +675,12 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                       Text(
                         'Cadastro: ${formatarData(lerData(data['criadoEm']))}',
                       ),
-                      // Admin claims are managed only by the Admin SDK script.
-                      Text(
-                        'Papel: ${document.id == widget.admin.uid ? 'admin' : data['role'] ?? 'citizen'}',
+                      Semantics(
+                        label: 'Papel atual: ${_roleLabel(document.id == widget.admin.uid ? 'admin' : data['role'] as String? ?? 'citizen')}',
+                        child: Chip(label: Text(_roleLabel(document.id == widget.admin.uid ? 'admin' : data['role'] as String? ?? 'citizen'))),
                       ),
+                      if (document.id == widget.admin.uid)
+                        const Text('Você não pode alterar o próprio papel.'),
                       Text('Ocorrências: ${occurrences.length}'),
                       const Divider(),
                       if (occurrences.isEmpty)
@@ -697,6 +706,36 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Fechar'),
+            ),
+            TextButton(
+              onPressed: document.id == widget.admin.uid || _userActionLoading
+                  ? null
+                  : () async {
+                      final currentRole = data['role'] as String? ?? 'citizen';
+                      final nextRole = await showDialog<String>(
+                        context: dialogContext,
+                        builder: (context) => _RoleChangeDialog(
+                          initialRole: currentRole,
+                        ),
+                      );
+                      if (nextRole == null || !dialogContext.mounted) return;
+                      final succeeded = await _runUserAction(
+                        () => widget.service.setUserRole(
+                          userId: document.id,
+                          role: nextRole,
+                        ),
+                        'Papel atualizado para ${_roleLabel(nextRole)}.',
+                      );
+                      if (succeeded && dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
+                    },
+              child: Tooltip(
+                message: document.id == widget.admin.uid
+                    ? 'Você não pode alterar o próprio papel.'
+                    : 'Alterar papel do usuário',
+                child: Text(_userActionLoading ? 'Salvando…' : 'Alterar papel'),
+              ),
             ),
             if (document.id != widget.admin.uid)
               TextButton(
@@ -813,23 +852,74 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
       ) ??
       false;
 
-  Future<void> _runUserAction(
+  Future<bool> _runUserAction(
     Future<void> Function() action,
     String success,
   ) async {
+    if (mounted) setState(() => _userActionLoading = true);
     try {
       await action();
-      if (!mounted) return;
+      if (!mounted) return true;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(success)));
+      return true;
     } catch (error, stackTrace) {
       debugPrint('Falha na ação sobre o usuário: $error\n$stackTrace');
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Não foi possível concluir a ação: $error')),
       );
+      return false;
+    } finally {
+      if (mounted) setState(() => _userActionLoading = false);
     }
   }
+}
+
+String _roleLabel(String role) => role == 'admin' ? 'Administrador' : 'Cidadão';
+
+class _RoleChangeDialog extends StatefulWidget {
+  const _RoleChangeDialog({required this.initialRole});
+  final String initialRole;
+
+  @override
+  State<_RoleChangeDialog> createState() => _RoleChangeDialogState();
+}
+
+class _RoleChangeDialogState extends State<_RoleChangeDialog> {
+  late String _role = widget.initialRole;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Alterar papel'),
+    content: SizedBox(
+      width: 480,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          initialValue: _role,
+          decoration: const InputDecoration(labelText: 'Papel'),
+          items: const [
+            DropdownMenuItem(value: 'citizen', child: Text('Cidadão')),
+            DropdownMenuItem(value: 'admin', child: Text('Administrador')),
+          ],
+          onChanged: (value) { if (value != null) setState(() => _role = value); },
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 16),
+          child: Text('Confirme a mudança de papel. Um administrador pode ver e alterar ocorrências e usuários, mudar status, apagar dados e promover outros administradores.'),
+        ),
+      ]),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+      FilledButton(
+        onPressed: _role == widget.initialRole
+            ? null
+            : () => Navigator.pop(context, _role),
+        child: const Text('Confirmar'),
+      ),
+    ],
+  );
 }
 
 class AdminAuditPage extends StatefulWidget {

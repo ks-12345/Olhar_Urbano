@@ -66,8 +66,10 @@ beforeEach(async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, 'users/citizen'), profile('citizen'));
+    await setDoc(doc(db, 'users/other-citizen'), profile('other-citizen'));
     await setDoc(doc(db, 'users/manager'), profile('manager'));
     await setDoc(doc(db, 'users/admin'), profile('admin'));
+    await setDoc(doc(db, 'users/claim-admin'), profile('admin'));
     await setDoc(doc(db, 'occurrences/occurrence-1'), occurrence());
     await setDoc(doc(db, 'occurrences/occurrence-hidden'), {
       ...occurrence(),
@@ -330,8 +332,8 @@ test('usuário não pode se autopromover, mas cria seu perfil citizen', async ()
   await assertFails(setDoc(doc(promotionDb, 'users/self-admin'), profile('admin')));
 });
 
-test('claim admin altera perfil somente com auditoria e não muda role', async () => {
-  const adminDb = testEnv.authenticatedContext('claim-admin', {role: 'admin'}).firestore();
+test('admin altera perfil e papel somente com auditoria atômica', async () => {
+  const adminDb = testEnv.authenticatedContext('claim-admin').firestore();
   const batch = writeBatch(adminDb);
   batch.update(doc(adminDb, 'users/citizen'), {
     bloqueado: true,
@@ -349,14 +351,21 @@ test('claim admin altera perfil somente com auditoria e não muda role', async (
   });
   await assertSucceeds(batch.commit());
 
-  await assertFails(
-    updateDoc(doc(adminDb, 'users/citizen'), {
-      role: 'admin',
-      lastAdminAuditId: 'invalid-role-audit',
-    }),
-  );
-  const citizenDb = testEnv.authenticatedContext('citizen').firestore();
-  await assertFails(getDoc(doc(citizenDb, 'auditoria/audit-user-block')));
+  const roleBatch = writeBatch(adminDb);
+  roleBatch.update(doc(adminDb, 'users/citizen'), {
+    role: 'admin', lastAdminAuditId: 'audit-user-role',
+  });
+  roleBatch.set(doc(adminDb, 'auditoria/audit-user-role'), {
+    acao: 'usuario_papel_alterado', alvoTipo: 'user', alvoId: 'citizen',
+    adminUid: 'claim-admin', adminEmail: 'admin@example.test',
+    antes: {role: 'citizen'}, depois: {role: 'admin'}, criadoEm: now,
+  });
+  await assertSucceeds(roleBatch.commit());
+  const citizenDb = testEnv.authenticatedContext('other-citizen').firestore();
+  await assertFails(updateDoc(doc(citizenDb, 'users/other-citizen'), {role: 'admin'}));
+  await assertFails(updateDoc(doc(citizenDb, 'users/admin'), {role: 'citizen'}));
+  const citizenReadDb = testEnv.authenticatedContext('other-citizen').firestore();
+  await assertFails(getDoc(doc(citizenReadDb, 'auditoria/audit-user-block')));
   await assertSucceeds(getDoc(doc(adminDb, 'auditoria/audit-user-block')));
   await assertFails(
     updateDoc(doc(adminDb, 'auditoria/audit-user-block'), {
@@ -366,8 +375,15 @@ test('claim admin altera perfil somente com auditoria e não muda role', async (
   await assertFails(deleteDoc(doc(adminDb, 'auditoria/audit-user-block')));
 });
 
+test('custom claim admin sem role no perfil não concede acesso', async () => {
+  const db = testEnv.authenticatedContext('claim-only', {role: 'admin'}).firestore();
+  await assertFails(setDoc(doc(db, 'categories/claim-only'), {
+    nome: 'Não autorizado', icone: 'block', cor: '#000000', ativa: true,
+  }));
+});
+
 test('claim admin muda status somente com histórico, justificativa, auditoria e notificação', async () => {
-  const db = testEnv.authenticatedContext('claim-admin', {role: 'admin'}).firestore();
+  const db = testEnv.authenticatedContext('claim-admin').firestore();
   const batch = writeBatch(db);
   batch.update(doc(db, 'occurrences/occurrence-1'), {
     status: 'rejeitada',

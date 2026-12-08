@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 
 import '../utils/firestore_collections.dart';
 import '../utils/helpers.dart';
@@ -31,13 +30,60 @@ class AdminService {
   final FirebaseStorage? _storage;
 
   Future<bool> isAdmin(User user) async {
-    final token = await user.getIdTokenResult(true);
-    // Temporary diagnostics for confirming custom-claim propagation.
-    debugPrint(
-      'Admin claim check: uid=${user.uid}, email=${user.email}, '
-      'claims=${token.claims}',
-    );
-    return token.claims?['role'] == 'admin';
+    final profile = await _userRef(user.uid).get();
+    final data = profile.data();
+    return profile.exists &&
+        data?['role'] == 'admin' &&
+        data?['bloqueado'] != true;
+  }
+
+  Future<void> setUserRole({
+    required String userId,
+    required String role,
+  }) async {
+    if (role != 'citizen' && role != 'admin') {
+      throw ArgumentError.value(role, 'role', 'Papel inválido.');
+    }
+    final admin = await _requireAdmin();
+    if (admin.uid == userId) {
+      throw StateError('Você não pode alterar o próprio papel.');
+    }
+    final userRef = _userRef(userId);
+    final auditRef = _firestore.collection(FirestoreCollections.auditoria).doc();
+    await _firestore.runTransaction((transaction) async {
+      final targetSnapshot = await transaction.get(userRef);
+      final target = targetSnapshot.data();
+      if (!targetSnapshot.exists || target == null) {
+        throw StateError('O usuário não está mais disponível.');
+      }
+      final oldRole = target['role'] as String? ?? 'citizen';
+      if (oldRole == role) return;
+      if (oldRole == 'admin' && role == 'citizen') {
+        final admins = await _firestore
+            .collection(FirestoreCollections.users)
+            .where('role', isEqualTo: 'admin')
+            .get();
+        validateAdminDemotion(adminCount: admins.docs.length);
+      }
+      transaction.update(userRef, {
+        'role': role,
+        'lastAdminAuditId': auditRef.id,
+      });
+      transaction.set(auditRef, _auditEntry(
+        admin: admin,
+        action: 'usuario_papel_alterado',
+        targetType: 'user',
+        targetId: userId,
+        before: {'role': oldRole},
+        after: {'role': role},
+      ));
+    });
+  }
+
+  static void validateAdminDemotion({required int adminCount}) {
+    if (adminCount <= 1) {
+      throw StateError('O último administrador não pode ser rebaixado.');
+    }
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchOccurrences() => _firestore

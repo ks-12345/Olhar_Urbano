@@ -182,9 +182,18 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 
 ## D-023 — Administração por custom claim e auditoria compatível
 
+> **Superada em parte pela D-024:** custom claim deixou de ser fonte de autorização; o script permanece legado opcional.
+
 - **Data:** 05/12/2026
 - **Divergência:** o pedido do painel usa o claim `role: admin`, a coleção `auditoria` e status `rejeitada`/`duplicada`; o painel institucional existente autoriza `manager/admin` por documento de perfil, mantém a auditoria histórica em `audit_logs` e usa apenas os status já definidos no contrato.
 - **Decisão:** o novo painel do app e as operações administrativas usam exclusivamente o custom claim `role: admin`; promoção/rebaixamento permanece fora do cliente e é feita pelo script Admin SDK. As operações novas gravam em `auditoria` com os nomes de campos solicitados, mantendo `audit_logs` e suas regras para não quebrar o painel institucional existente. Os status canônicos antigos continuam aceitos, `aberta` é apenas alias de apresentação legado, e `rejeitada`/`duplicada` são extensões novas; rejeição/duplicidade exigem justificativa.
+
+## D-024 — Papel administrativo no perfil Firestore
+
+- **Contexto:** o plano Spark não oferece Cloud Functions neste projeto; o fluxo anterior por custom claim obrigava uso de Admin SDK para cada promoção e não permitia gerenciar papéis pelo painel.
+- **Decisão:** a fonte de autorização para o app e as regras é `users/{uid}.role`, com bloqueio verificado no mesmo perfil. Administradores podem atribuir `citizen` ou `admin` a outros usuários pela aba Usuários; cada alteração grava `lastAdminAuditId` e `auditoria` no mesmo batch/transação. O papel `manager` continua reservado ao processo institucional e não é atribuído por esta ação. `scripts/set_admin_claim.js` permanece apenas como ferramenta legada, sem efeito de autorização.
+- **Notificações:** não é criada notificação para alteração de papel, pois o contrato atual exige `occurrenceId` e não define notificações sem ocorrência.
+- **Primeiro administrador:** pessoa autorizada define `role = admin` manualmente em `users/{uid}` pelo Console do Firestore.
 - **Dados de usuário:** o campo opcional `bloqueado` impede criação de ocorrências, apoios e denúncias. Não existe coleção de comentários no modelo atual. A exclusão apaga perfil e dados relacionados no Firestore, mas não a conta Auth; isso requer Cloud Function/Admin SDK.
 - **Imagens:** exclusão definitiva remove imagens que sejam do Firebase Storage. Ocorrências usam Cloudinary no cliente e apagar um recurso Cloudinary requer API secret/serviço privilegiado, portanto o cliente não tenta fazê-lo.
 - **Índices:** acrescentado `occurrences(userId ASC, criadoEm DESC)` para abrir ocorrências de um usuário; os streams novos de ocorrências/auditoria usam apenas ordenação simples.

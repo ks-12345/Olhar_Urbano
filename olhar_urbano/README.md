@@ -52,16 +52,10 @@ flutter run -d edge -t lib/admin/main_admin.dart
 
 O primeiro `manager`/`admin` precisa ter conta Firebase Authentication e documento `users/{uid}` com `nome`, `email`, `role` e `criadoEm`, criado por pessoa autorizada no Console. O cadastro do aplicativo cria exclusivamente `citizen`.
 
-Para conceder o acesso ao painel administrativo, o usuário também precisa do custom claim `role=admin`, configurado pelo Admin SDK:
+O acesso administrativo é determinado por `users/{uid}.role` no Firestore. O campo `role` deve ser `citizen`, `manager` ou `admin`; o painel e as regras usam esse documento, e conta bloqueada não tem privilégios administrativos. Para criar o primeiro administrador, crie a conta no Firebase Authentication e, no Console do Firestore, altere manualmente o campo `role` do documento `users/{uid}` para `admin`. As promoções e rebaixamentos seguintes podem ser feitas na aba **Usuários** do painel, com auditoria. O usuário precisa recarregar a sessão/tela para refletir mudanças de autorização.
 
-```powershell
-npm.cmd install --prefix scripts
-gcloud auth application-default login
-$env:GCLOUD_PROJECT = "olharurbano-e9203"
-node scripts/set_admin_claim.js admin@exemplo.com
-```
+O script `scripts/set_admin_claim.js` é opcional e legado. Custom claims não concedem mais acesso no app nem nas regras. Não é necessário instalar ou executar o script para administrar usuários.
 
-O script preserva os demais custom claims e não usa service account versionada. Depois de alterar o claim, o usuário deve sair e entrar novamente. Promoção/rebaixamento não são oferecidos no app.
 
 ## Firebase Emulator e testes
 
@@ -102,7 +96,7 @@ Esse comando publica as regras usando o projeto selecionado/configurado no Fireb
 - [ ] Authentication: habilitar provedor e-mail/senha.
 - [ ] Firestore: confirmar banco e região esperada.
 - [ ] Criar categorias e status conforme o contrato em `doc/DECISIONS.md`.
-- [ ] Criar conta e documento de primeiro `manager`/`admin` por processo administrativo autorizado.
+- [ ] Criar conta de primeiro administrador e definir `users/{uid}.role = "admin"` manualmente no Firestore.
 - [ ] Conferir regras e índices publicados no projeto `olharurbano-e9203`.
 - [ ] Cloudinary: preset unsigned com formatos e limites adequados; nenhum API secret no app.
 - [ ] Confirmar cópias de segurança e política institucional de retenção antes de uso com dados reais.
@@ -113,7 +107,7 @@ Esse comando publica as regras usando o projeto selecionado/configurado no Fireb
 2. Executar `flutterfire configure --project=olharurbano-e9203` em cada clone/plataforma que precise do Firebase.
 3. Criar o preset Cloudinary unsigned e fornecer os dois `--dart-define` ao executar o app.
 4. Criar o primeiro perfil de gestão no Firebase Console.
-5. Configurar o claim do administrador com `npm.cmd install --prefix scripts`, `gcloud auth application-default login` e `node scripts/set_admin_claim.js <email>`.
+5. Criar o primeiro administrador definindo manualmente `role = "admin"` em `users/{uid}` no Console do Firestore. `scripts/set_admin_claim.js` é legado opcional e não autoriza mais o app.
 6. Executar `cd firebase; npm.cmd install; npm.cmd run test:rules` com JDK 11+ disponível.
 7. Publicar as regras com `firebase deploy --only firestore:rules` e os índices com `firebase deploy --only firestore:indexes` após validar os testes.
 8. Revisar o plano de retenção, backups e consentimento institucional antes de recrutamento ou operação com dados reais.
