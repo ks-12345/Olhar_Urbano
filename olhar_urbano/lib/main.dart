@@ -12,6 +12,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
+import 'services/address_search_service.dart';
 
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
@@ -599,6 +602,8 @@ class _Sugestao {
   final bool estabelecimento;
   final double? latitude;
   final double? longitude;
+  final String? cidade;
+  final String? selo;
 
   const _Sugestao({
     required this.titulo,
@@ -609,6 +614,8 @@ class _Sugestao {
     this.estabelecimento = false,
     this.latitude,
     this.longitude,
+    this.cidade,
+    this.selo,
   });
 }
 
@@ -664,6 +671,9 @@ class _ReportPageState extends State<ReportPage> {
   String _ultimaBusca = '';
   String? _avisoSugestoes; // erro ou "nenhum resultado"
   String _sessionToken = _novoSessionToken();
+  final AddressSearchService _addressSearch = PhotonAddressSearchService();
+  final Map<String, List<_Sugestao>> _cacheBuscas = {};
+  int _requestId = 0;
 
   static String _novoSessionToken() {
     final r = Random.secure();
@@ -701,6 +711,8 @@ class _ReportPageState extends State<ReportPage> {
   // Chamado a cada letra digitada; espera o usuário parar um instante.
   void _aoDigitarEndereco(String texto) {
     _revisaoLocalizacao++;
+    ++_requestId;
+    _ultimaBusca = texto;
     // Editou o endereço: as coordenadas anteriores deixam de valer.
     if (_latitude != null || _longitude != null) {
       setState(() {
@@ -732,12 +744,15 @@ class _ReportPageState extends State<ReportPage> {
     }
 
     _debounce = Timer(
-      const Duration(milliseconds: 500),
+      const Duration(milliseconds: 400),
       () => _buscarSugestoes(busca),
     );
   }
 
   Future<void> _buscarSugestoes(String busca) async {
+    final normalizada = PhotonAddressSearchService.normalize(busca);
+    if (normalizada.length < 3) return;
+    final requestId = ++_requestId;
     _ultimaBusca = busca;
     setState(() {
       _buscandoSugestoes = true;
@@ -745,21 +760,24 @@ class _ReportPageState extends State<ReportPage> {
     });
 
     try {
-      final lista = googlePlacesApiKey.isNotEmpty
-          ? await _sugestoesGoogle(busca)
+      final cached = _cacheBuscas[normalizada.toLowerCase()];
+      final lista = cached ?? (googlePlacesApiKey.isNotEmpty
+          ? await _sugestoesGoogle(normalizada)
           : geoapifyApiKey.isNotEmpty
-          ? await _sugestoesGeoapify(busca)
-          : await _sugestoesPhoton(busca);
+          ? await _sugestoesGeoapify(normalizada)
+          : await _sugestoesPhoton(normalizada));
+      _cacheBuscas[normalizada.toLowerCase()] = lista;
+      if (_cacheBuscas.length > 20) _cacheBuscas.remove(_cacheBuscas.keys.first);
 
       // Ignora respostas antigas se o usuário já digitou mais.
-      if (!mounted || busca != _ultimaBusca) return;
+      if (!mounted || busca != _ultimaBusca || requestId != _requestId) return;
       setState(() {
         _sugestoes = lista;
         _avisoSugestoes = lista.isEmpty ? 'Nenhuma sugestão encontrada.' : null;
       });
     } catch (error, stackTrace) {
       debugPrint('Erro ao buscar sugestões: $error\n$stackTrace');
-      if (mounted && busca == _ultimaBusca) {
+      if (mounted && busca == _ultimaBusca && requestId == _requestId) {
         setState(() {
           _sugestoes = [];
           _avisoSugestoes = 'Não foi possível buscar sugestões.';
@@ -770,7 +788,7 @@ class _ReportPageState extends State<ReportPage> {
         );
       }
     } finally {
-      if (mounted && busca == _ultimaBusca) {
+      if (mounted && busca == _ultimaBusca && requestId == _requestId) {
         setState(() => _buscandoSugestoes = false);
       }
     }
@@ -913,60 +931,47 @@ class _ReportPageState extends State<ReportPage> {
 
   // Photon (OpenStreetMap) - alternativa gratuita, sem chave
   Future<List<_Sugestao>> _sugestoesPhoton(String busca) async {
-    final uri = Uri.https('photon.komoot.io', '/api/', {
-      'q': busca,
-      'limit': '5',
-      'bbox': '-74.0,-34.0,-34.0,6.0',
-    });
-
-    final resposta = await http.get(uri).timeout(const Duration(seconds: 8));
-    if (resposta.statusCode != 200) throw Exception('Photon');
-
-    final dados = jsonDecode(resposta.body) as Map<String, dynamic>;
-    final itens = dados['features'] as List<dynamic>? ?? [];
-
-    final lista = <_Sugestao>[];
-    for (final item in itens) {
-      final props = item['properties'] as Map<String, dynamic>;
-      final coords = item['geometry']['coordinates'] as List<dynamic>;
-
-      final rua = props['street'] as String?;
-      final numero = props['housenumber'] as String?;
-      final nome = props['name'] as String?;
-      final tipo = props['type'] as String?;
-
-      final titulo = rua != null
-          ? (numero != null ? '$rua, $numero' : rua)
-          : (nome ?? 'Local sem nome');
-
-      final subtitulo =
-          [props['district'], props['city'] ?? props['county'], props['state']]
-              .whereType<String>()
-              .where((parte) => parte.trim().isNotEmpty)
-              .join(', ');
-
-      lista.add(
-        _Sugestao(
-          titulo: titulo,
-          subtitulo: subtitulo,
-          enderecoCompleto: subtitulo.isEmpty ? titulo : '$titulo - $subtitulo',
-          latitude: (coords[1] as num).toDouble(),
-          longitude: (coords[0] as num).toDouble(),
-          bairro: props['district'] as String? ??
-              props['suburb'] as String? ??
-              props['neighbourhood'] as String?,
-          estabelecimento: nome != null &&
-              nome.trim().isNotEmpty &&
-              tipo != 'street' &&
-              tipo != 'house' &&
-              tipo != 'city' &&
-              tipo != 'district',
-        ),
-      );
-    }
-    return lista;
+    final results = await _addressSearch.search(busca);
+    return results.map(_sugestaoDeEndereco).toList();
   }
 
+  _Sugestao _sugestaoDeEndereco(AddressSuggestion item) => _Sugestao(
+    titulo: item.name,
+    subtitulo: [item.neighborhood, item.city].whereType<String>().where((s) => s.isNotEmpty).join(', '),
+    enderecoCompleto: item.address,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    bairro: item.neighborhood,
+    cidade: item.city,
+    selo: item.badge,
+    estabelecimento: !{'street', 'house', 'city', 'district'}.contains(item.kind),
+  );
+
+  Future<void> _buscarAlternativaNominatim() async {
+    final query = PhotonAddressSearchService.normalize(_enderecoController.text);
+    if (query.length < 3) return;
+    setState(() {
+      _buscandoSugestoes = true;
+      _avisoSugestoes = null;
+    });
+    try {
+      final results = await _addressSearch.searchFallback(query);
+      if (!mounted || query != PhotonAddressSearchService.normalize(_enderecoController.text)) return;
+      setState(() {
+        _sugestoes = results.map(_sugestaoDeEndereco).toList();
+        _avisoSugestoes = results.isEmpty ? 'Nenhuma sugestão encontrada.' : null;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Falha na busca alternativa: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _sugestoes = [];
+        _avisoSugestoes = 'A busca alternativa também falhou. Marque o ponto no mapa ou informe o endereço manualmente.';
+      });
+    } finally {
+      if (mounted) setState(() => _buscandoSugestoes = false);
+    }
+  }
   Future<void> _escolherSugestao(_Sugestao sugestao) async {
     _debounce?.cancel();
     FocusScope.of(context).unfocus();
@@ -998,6 +1003,45 @@ class _ReportPageState extends State<ReportPage> {
     if (revisao == _revisaoLocalizacao) {
       await _preencherBairroAutomaticamente(revisao: revisao);
     }
+  }
+
+  Future<void> _selecionarPontoNoMapa() async {
+    final ponto = await showDialog<LatLng>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Toque no mapa para marcar o local'),
+        content: SizedBox(
+          width: 520,
+          height: 380,
+          child: FlutterMap(
+            options: MapOptions(
+              initialCenter: LatLng(
+                _latitude ?? SearchConfig.latitude,
+                _longitude ?? SearchConfig.longitude,
+              ),
+              initialZoom: 13,
+              onTap: (_, point) => Navigator.of(dialogContext).pop(point),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.olharurbano.app',
+              ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar'))],
+      ),
+    );
+    if (ponto == null || !mounted) return;
+    setState(() {
+      _latitude = ponto.latitude;
+      _longitude = ponto.longitude;
+      _enderecoController.text = 'Ponto selecionado no mapa';
+      _bairroController.clear();
+      _sugestoes = [];
+      _avisoSugestoes = null;
+    });
   }
 
   Future<void> _usarGPS() async {
@@ -1562,9 +1606,24 @@ class _ReportPageState extends State<ReportPage> {
               if (_avisoSugestoes != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: Text(
-                    _avisoSugestoes!,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_avisoSugestoes!, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      if (_avisoSugestoes!.contains('Não foi possível'))
+                        TextButton.icon(
+                          onPressed: _buscarAlternativaNominatim,
+                          icon: const Icon(Icons.search),
+                          label: const Text('Tentar busca alternativa'),
+                        ),
+                      if (_avisoSugestoes!.contains('Não foi possível') ||
+                          _avisoSugestoes!.contains('busca alternativa também falhou'))
+                        TextButton.icon(
+                          onPressed: _selecionarPontoNoMapa,
+                          icon: const Icon(Icons.map_outlined),
+                          label: const Text('Marcar ponto direto no mapa'),
+                        ),
+                    ],
                   ),
                 ),
 
@@ -1590,12 +1649,13 @@ class _ReportPageState extends State<ReportPage> {
                                   : Icons.route_outlined,
                               color: AppColors.primary,
                             ),
-                            trailing: Chip(
-                              label: Text(
-                                sugestao.estabelecimento
-                                    ? 'Estabelecimento'
-                                    : 'Endereço',
-                              ),
+                            trailing: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (sugestao.selo?.isNotEmpty == true)
+                                  Text(sugestao.selo!, style: const TextStyle(fontSize: 10, color: Colors.green)),
+                                Chip(label: Text(sugestao.estabelecimento ? 'Estabelecimento' : 'Endereço')),
+                              ],
                             ),
                             title: Text(sugestao.titulo),
                             subtitle: sugestao.subtitulo.isEmpty
@@ -1606,6 +1666,12 @@ class _ReportPageState extends State<ReportPage> {
                         ),
                     ],
                   ),
+                ),
+              if (_sugestoes.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 3, left: 4),
+                  child: Text('Dados cartográficos © OpenStreetMap contributors',
+                      style: TextStyle(fontSize: 10, color: Colors.grey)),
                 ),
 
               const SizedBox(height: 10),

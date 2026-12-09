@@ -1,4 +1,4 @@
-# Decisões técnicas
+﻿# Decisões técnicas
 
 Este arquivo registra decisões tomadas quando o código existente e a documentação consolidada divergem.
 
@@ -198,3 +198,10 @@ Este arquivo registra decisões tomadas quando o código existente e a documenta
 - **Imagens:** exclusão definitiva remove imagens que sejam do Firebase Storage. Ocorrências usam Cloudinary no cliente e apagar um recurso Cloudinary requer API secret/serviço privilegiado, portanto o cliente não tenta fazê-lo.
 - **Índices:** acrescentado `occurrences(userId ASC, criadoEm DESC)` para abrir ocorrências de um usuário; os streams novos de ocorrências/auditoria usam apenas ordenação simples.
 - **Motivo:** adotar o requisito explícito de claim sem renomear/remover contratos usados pelo painel institucional, e não expor segredos de servidor no Flutter Web.
+
+## D-025 — Busca geográfica priorizada em Limeira
+
+- **Contexto:** a busca Photon anterior consultava uma bbox de praticamente todo o Brasil, tinha limite de cinco resultados e não ordenava por proximidade. No Flutter Web o endpoint pode falhar por CORS.
+- **Decisão:** a busca sem provedor por chave usa Photon com centro e bbox configuráveis em `SearchConfig`, limit 15, `lat`/`lon`, `location_bias_scale` e `lang=pt`; resultados são filtrados e ordenados no cliente. Em falha (incluindo timeout/CORS), a tela oferece fallback explícito para Nominatim; ele não é chamado automaticamente durante autocomplete, respeita o limite de uma requisição por segundo e usa o Referer natural do browser sem cabeçalho customizado. O serviço fica atrás da interface `AddressSearchService`.
+- **Divergência:** esta tarefa solicita Nominatim e maior cobertura da busca; a nota da busca no `doc/PLAN.md` dizia para não adicionar provedor/dependência. Prevalece a solicitação explícita atual; nenhuma dependência nova foi adicionada.
+- **Limitação:** A política pública do Nominatim proíbe autocomplete no cliente; por isso a busca alternativa exige ação explícita após erro do Photon. O serviço continua sujeito a disponibilidade/CORS; se ambos falharem, a tela permite marcar no mapa ou informar manualmente. Nenhum proxy ou função de servidor foi introduzido no plano Spark.
