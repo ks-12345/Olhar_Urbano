@@ -20,6 +20,7 @@ void main() {
     expect(occurrence.data()?['apoiosCount'], 1);
     expect(support.data()?['occurrenceId'], 'occ-1');
     expect(support.data()?['userId'], 'user-1');
+    expect(support.data()?.keys.toSet(), {'occurrenceId', 'userId', 'criadoEm'});
 
     await expectLater(
       service.apoiar(occurrenceId: 'occ-1', userId: 'user-1'),

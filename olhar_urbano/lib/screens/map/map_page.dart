@@ -8,8 +8,6 @@ import 'package:latlong2/latlong.dart';
 import '../../models/occurrence_model.dart';
 import '../../models/road_block_model.dart';
 import '../../models/work_model.dart';
-import '../../screens/auth/auth_screen.dart';
-import '../../services/auth_service.dart';
 import '../../services/support_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/helpers.dart';
@@ -19,12 +17,14 @@ import '../../widgets/occurrence_report_button.dart';
 
 // MAPA URBANO (OpenStreetMap, sem chave de API)
 class MapPage extends StatefulWidget {
-  MapPage({super.key, FirebaseAuth? firebaseAuth, FirebaseFirestore? firestore})
+  MapPage({super.key, FirebaseAuth? firebaseAuth, FirebaseFirestore? firestore, SupportService? supportService})
     : firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-      firestore = firestore ?? FirebaseFirestore.instance;
+      firestore = firestore ?? FirebaseFirestore.instance,
+      supportService = supportService ?? SupportService(firestore: firestore ?? FirebaseFirestore.instance);
 
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
+  final SupportService supportService;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -214,6 +214,7 @@ class _MapPageState extends State<MapPage> {
       apoiosCount: o.apoiosCount,
       occurrenceId: o.id,
       isPositive: o.isPositive,
+      supportService: widget.supportService,
     );
   }
 
@@ -257,6 +258,7 @@ class _MapPageState extends State<MapPage> {
     int? apoiosCount,
     String? occurrenceId,
     bool isPositive = false,
+    SupportService? supportService,
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -371,6 +373,7 @@ class _MapPageState extends State<MapPage> {
                   apoiosCount: apoiosCount,
                   firebaseAuth: widget.firebaseAuth,
                   firestore: widget.firestore,
+                  supportService: supportService ?? widget.supportService,
                 ),
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
@@ -449,6 +452,69 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
+  Widget _chipCategoria(String? id, String label) {
+    final selected = _filtroCategoria == id;
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Categoria: $label',
+      button: true,
+      selected: selected,
+      onTap: () => setState(() => _filtroCategoria = id),
+      child: ExcludeSemantics(
+        child: ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          showCheckmark: selected,
+          selectedColor: scheme.primary,
+          checkmarkColor: scheme.onPrimary,
+          backgroundColor: scheme.surface,
+          side: BorderSide(color: scheme.outline, width: 1),
+          labelStyle: TextStyle(color: selected ? scheme.onPrimary : scheme.onSurface),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          onSelected: (_) => setState(() => _filtroCategoria = id),
+        ),
+      ),
+    );
+  }
+
+  Widget _chipCamada({required String label, required int count, required bool selected, required ValueChanged<bool> onSelected}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '$label, $count',
+      button: true,
+      selected: selected,
+      onTap: () => onSelected(!selected),
+      child: ExcludeSemantics(
+        child: FilterChip(
+          label: Text('$label ($count)'),
+          selected: selected,
+          showCheckmark: selected,
+          selectedColor: scheme.primary,
+          checkmarkColor: scheme.onPrimary,
+          backgroundColor: scheme.surface,
+          side: BorderSide(color: scheme.outline, width: 1),
+          labelStyle: TextStyle(color: selected ? scheme.onPrimary : scheme.onSurface),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          onSelected: onSelected,
+        ),
+      ),
+    );
+  }
+
+  Widget _grupoRolavel({required String label, required Widget child}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 4, top: 4, bottom: 2),
+        child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+      ),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: child,
+      ),
+    ],
+  );
+
   Widget _filtrosCard(bool carregando) {
     return Card(
       color: Colors.white,
@@ -523,49 +589,36 @@ class _MapPageState extends State<MapPage> {
                     ),
                 ],
               ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  ChoiceChip(label: const Text('Todos'), selected: _filtroCategoria == null, onSelected: (_) => setState(() => _filtroCategoria = null)),
-                  for (final entry in const [
-                    MapEntry('infraestrutura', 'Infraestrutura'),
-                    MapEntry('acessibilidade', 'Acessibilidade'),
-                    MapEntry('pontos_positivos', 'Pontos positivos'),
-                  ])
-                    ChoiceChip(label: Text(entry.value), selected: _filtroCategoria == entry.key, onSelected: (_) => setState(() => _filtroCategoria = entry.key)),
-                  ChoiceChip(
-                    label: const Text('Mapa'),
-                    avatar: const Icon(Icons.map_outlined),
-                    selected: !_modoLista,
-                    onSelected: (_) => _alternarLista(false),
+              _grupoRolavel(
+                label: 'Categorias',
+                child: Row(spacing: 6, children: [
+                  _chipCategoria(null, 'Todos'),
+                  for (final entry in _categorias.entries) _chipCategoria(entry.key, entry.value),
+                ]),
+              ),
+              _grupoRolavel(
+                label: 'Visualização',
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Mapa'), icon: Icon(Icons.map_outlined)),
+                    ButtonSegment(value: true, label: Text('Lista'), icon: Icon(Icons.view_list_outlined)),
+                  ],
+                  selected: {_modoLista},
+                  showSelectedIcon: true,
+                  style: ButtonStyle(
+                    minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+                    visualDensity: VisualDensity.standard,
                   ),
-                  ChoiceChip(
-                    label: const Text('Lista'),
-                    avatar: const Icon(Icons.view_list_outlined),
-                    selected: _modoLista,
-                    onSelected: (_) => _alternarLista(true),
-                  ),
-                  FilterChip(
-                    label: Text(
-                      'Ocorrências (${_ocorrenciasFiltradas.length})',
-                    ),
-                    selected: _mostrarOcorrencias,
-                    onSelected: (value) =>
-                        setState(() => _mostrarOcorrencias = value),
-                  ),
-                  FilterChip(
-                    label: Text('Obras (${_obras.length})'),
-                    selected: _mostrarObras,
-                    onSelected: (value) =>
-                        setState(() => _mostrarObras = value),
-                  ),
-                  FilterChip(
-                    label: Text('Interdições (${_interdicoes.length})'),
-                    selected: _mostrarInterdicoes,
-                    onSelected: (value) =>
-                        setState(() => _mostrarInterdicoes = value),
-                  ),
-                ],
+                  onSelectionChanged: (values) => _alternarLista(values.first),
+                ),
+              ),
+              _grupoRolavel(
+                label: 'Camadas do mapa e da lista',
+                child: Row(spacing: 6, children: [
+                  _chipCamada(label: 'Ocorrências', count: _ocorrenciasFiltradas.length, selected: _mostrarOcorrencias, onSelected: (value) => setState(() => _mostrarOcorrencias = value)),
+                  _chipCamada(label: 'Obras', count: _obras.length, selected: _mostrarObras, onSelected: (value) => setState(() => _mostrarObras = value)),
+                  _chipCamada(label: 'Interdições', count: _interdicoes.length, selected: _mostrarInterdicoes, onSelected: (value) => setState(() => _mostrarInterdicoes = value)),
+                ]),
               ),
               if (_filtros.isActive)
                 Padding(
@@ -869,12 +922,14 @@ class _BotaoApoiar extends StatefulWidget {
     required this.apoiosCount,
     required this.firebaseAuth,
     required this.firestore,
+    required this.supportService,
   });
 
   final String occurrenceId;
   final int apoiosCount;
   final FirebaseAuth firebaseAuth;
   final FirebaseFirestore firestore;
+  final SupportService supportService;
 
   @override
   State<_BotaoApoiar> createState() => _BotaoApoiarState();
@@ -882,42 +937,50 @@ class _BotaoApoiar extends StatefulWidget {
 
 class _BotaoApoiarState extends State<_BotaoApoiar> {
   bool _enviando = false;
+  int? _contadorOtimista;
+  bool? _apoioOtimista;
 
-  Future<void> _apoiar() async {
-    var user = widget.firebaseAuth.currentUser;
+  Future<void> _apoiar(int contadorAtual) async {
+    final user = widget.firebaseAuth.currentUser;
     if (user == null) {
-      final autenticado = await Navigator.push<bool>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AuthScreen(
-            authService: AuthService(
-              firebaseAuth: widget.firebaseAuth,
-              firestore: widget.firestore,
-            ),
-          ),
-        ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Entre na sua conta para apoiar esta ocorrência.')),
       );
-      if (autenticado != true || !mounted) return;
-      user = widget.firebaseAuth.currentUser;
+      return;
     }
-    if (user == null) return;
+    if (_enviando || _apoioOtimista == true) return;
 
-    setState(() => _enviando = true);
+    setState(() {
+      _enviando = true;
+      _contadorOtimista = contadorAtual + 1;
+      _apoioOtimista = true;
+    });
     try {
-      await SupportService(firestore: widget.firestore)
-          .apoiar(occurrenceId: widget.occurrenceId, userId: user.uid);
+      await widget.supportService.apoiar(occurrenceId: widget.occurrenceId, userId: user.uid);
       if (!mounted) return;
+      setState(() => _enviando = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Seu apoio foi registrado.')),
       );
     } on StateError catch (error) {
       if (!mounted) return;
+      setState(() {
+        _contadorOtimista = null;
+        _apoioOtimista = null;
+      });
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {
       if (!mounted) return;
+      setState(() {
+        _contadorOtimista = null;
+        _apoioOtimista = null;
+      });
+      final mensagem = error is FirebaseException && error.code == 'permission-denied'
+          ? 'Sua conta não pode apoiar esta ocorrência. Verifique se ela está bloqueada.'
+          : 'Não foi possível registrar o apoio. Tente novamente.';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível registrar o apoio: $error')),
+        SnackBar(content: Text(mensagem)),
       );
     } finally {
       if (mounted) setState(() => _enviando = false);
@@ -927,36 +990,44 @@ class _BotaoApoiarState extends State<_BotaoApoiar> {
   @override
   Widget build(BuildContext context) {
     final userId = widget.firebaseAuth.currentUser?.uid;
-    final button = ElevatedButton.icon(
-      onPressed: _enviando ? null : _apoiar,
-      icon: _enviando
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.thumb_up_alt_outlined),
-      label: Text(
-        _enviando ? 'Registrando apoio...' : 'Apoiar (${widget.apoiosCount})',
-      ),
-    );
-    if (userId == null) return SizedBox(width: double.infinity, child: button);
-
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: widget.firestore
-          .collection(FirestoreCollections.supports)
-          .doc('${widget.occurrenceId}_$userId')
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Text('Não foi possível verificar seu apoio.');
-        }
-        final supported = snapshot.data?.exists ?? false;
-        if (supported) {
-          return Text('Você apoiou (${widget.apoiosCount}).');
-        }
-        return SizedBox(width: double.infinity, child: button);
-      },
+      stream: widget.firestore.collection(FirestoreCollections.occurrences)
+          .doc(widget.occurrenceId).snapshots(),
+      builder: (context, occurrenceSnapshot) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: userId == null ? null : widget.firestore
+            .collection(FirestoreCollections.supports)
+            .doc('${widget.occurrenceId}_$userId').snapshots(),
+        builder: (context, supportSnapshot) {
+          if (occurrenceSnapshot.hasError || (userId != null && supportSnapshot.hasError)) {
+            return const Text('Não foi possível verificar os dados do apoio.');
+          }
+          if (!occurrenceSnapshot.hasData || (userId != null && !supportSnapshot.hasData)) {
+            return SizedBox(
+              height: 48,
+              child: Center(child: Semantics(label: 'Verificando apoio e contador', child: CircularProgressIndicator())),
+            );
+          }
+          final liveCount = (occurrenceSnapshot.data!.data()?['apoiosCount'] as num?)?.toInt() ?? widget.apoiosCount;
+          final count = _contadorOtimista == null ? liveCount :
+              (_contadorOtimista! > liveCount ? _contadorOtimista! : liveCount);
+          final supported = _apoioOtimista ?? (userId != null && (supportSnapshot.data?.exists ?? false));
+          final label = supported
+              ? (count <= 1 ? 'Você apoiou ($count)' : 'Você e mais ${count - 1} apoiaram')
+              : (_enviando ? 'Registrando apoio...' : 'Apoiar ($count)');
+          return SizedBox(
+            width: double.infinity,
+            child: supported
+                ? Semantics(liveRegion: true, label: label, child: Text(label))
+                : ElevatedButton.icon(
+                    onPressed: _enviando ? null : () => _apoiar(count),
+                    icon: _enviando
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.thumb_up_alt_outlined),
+                    label: Text(label),
+                  ),
+          );
+        },
+      ),
     );
   }
 }
